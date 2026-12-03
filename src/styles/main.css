@@ -449,3 +449,54 @@ body {
     margin-top: 0.65rem;
   }
 }
+
+/* Milestone 2: Sky conditions & feed status */
+.sky-readout {
+  font-size: 0.74rem;
+  color: var(--text-secondary);
+  padding-right: 0.4rem;
+  letter-spacing: 0.04em;
+}
+
+.sky-readout:empty {
+  display: none;
+}
+
+.ledger-meta {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  font-size: 0.72rem;
+}
+
+.event-meta-line {
+  display: flex;
+  align-items: baseline;
+  gap: 0.75rem;
+  margin-bottom: 0.2rem;
+}
+
+.sky-verdict {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.sky-verdict.good {
+  color: var(--gold);
+}
+
+.sky-verdict.fair {
+  color: var(--text-secondary);
+}
+
+.sky-verdict.poor {
+  color: var(--text-muted);
+}
+
+.empty-state {
+  padding: 2rem 1.75rem;
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+}

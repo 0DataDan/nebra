@@ -8,11 +8,16 @@ import {
 } from "./location.js";
 import { buildUpcomingEvents } from "./astro-events.js";
 import { downloadEventIcs } from "./ics-export.js";
+import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
+import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
 
 const state = {
   location: loadSavedLocation(),
   filter: "all",
-  events: [],
+  astroEvents: [],
+  issEvents: [],
+  weather: null,
+  issStatus: "",
   selectedId: null,
 };
 
@@ -21,16 +26,20 @@ const els = {
   locationCoords: document.getElementById("location-coords"),
   locationTrigger: document.getElementById("location-trigger"),
   locateMeBtn: document.getElementById("locate-me-btn"),
+  skyNowReadout: document.getElementById("sky-now-readout"),
   searchPanel: document.getElementById("location-search-panel"),
   searchForm: document.getElementById("city-search-form"),
   searchInput: document.getElementById("city-search-input"),
   searchResults: document.getElementById("city-search-results"),
   closeSearchBtn: document.getElementById("close-search-btn"),
+  feedStatus: document.getElementById("feed-status"),
   tzReadout: document.getElementById("tz-readout"),
   eventList: document.getElementById("event-list"),
   inspector: document.getElementById("inspector-content"),
   tabs: document.querySelectorAll(".tab"),
 };
+
+let loadGeneration = 0;
 
 function formatCountdown(targetDate, now = new Date()) {
   const diffMs = targetDate - now;
@@ -42,9 +51,14 @@ function formatCountdown(targetDate, now = new Date()) {
   return `In ${totalHours}h ${mins}m`;
 }
 
+function getAllEvents() {
+  return [...state.astroEvents, ...state.issEvents].sort((a, b) => a.date - b.date);
+}
+
 function getFilteredEvents() {
-  if (state.filter === "all") return state.events;
-  return state.events.filter((e) => e.category === state.filter);
+  const all = getAllEvents();
+  if (state.filter === "all") return all;
+  return all.filter((e) => e.category === state.filter);
 }
 
 function renderLocationHeader() {
@@ -52,6 +66,14 @@ function renderLocationHeader() {
   els.locationCoords.textContent = formatCoords(state.location.lat, state.location.lon);
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local Time";
   els.tzReadout.textContent = tz;
+
+  if (state.weather?.current) {
+    els.skyNowReadout.textContent = `SKY ${state.weather.current.pct}% CLOUDS · ${state.weather.current.label.toUpperCase()}`;
+  } else {
+    els.skyNowReadout.textContent = "";
+  }
+
+  els.feedStatus.textContent = state.issStatus;
 }
 
 function renderInspector() {
@@ -59,7 +81,11 @@ function renderInspector() {
   const event = visible.find((e) => e.id === state.selectedId) || visible[0];
 
   if (!event) {
-    els.inspector.innerHTML = `<p class="muted">No upcoming events in this category.</p>`;
+    const emptyMsg =
+      state.filter === "iss"
+        ? "No visible naked-eye ISS passes over this location in the next 7 days. Orbital geometry shifts every few weeks."
+        : "No upcoming events in this category.";
+    els.inspector.innerHTML = `<p class="muted">${emptyMsg}</p>`;
     return;
   }
 
@@ -75,7 +101,16 @@ function renderInspector() {
     timeZoneName: "short",
   });
 
-  const metricsHtml = event.metrics
+  const skyMatch = matchWeatherForDate(state.weather, event.date);
+  const metrics = [...event.metrics];
+  if (skyMatch) {
+    metrics.push({
+      label: "Forecast Sky",
+      value: `${skyMatch.label} (${skyMatch.pct}% clouds)`,
+    });
+  }
+
+  const metricsHtml = metrics
     .map(
       (m) => `
       <div class="telemetry-cell">
@@ -113,6 +148,17 @@ function renderList() {
   const visible = getFilteredEvents();
   const now = new Date();
 
+  if (!visible.length) {
+    const emptyMsg =
+      state.filter === "iss"
+        ? state.issStatus === "SYNCING ISS..."
+          ? "Calculating visible ISS passes for your coordinates..."
+          : "No naked-eye visible ISS passes (≥15° elevation in dark skies) over this location in the next 7 days."
+        : "No upcoming events in this category.";
+    els.eventList.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
+    return;
+  }
+
   if (!visible.some((e) => e.id === state.selectedId)) {
     state.selectedId = visible[0]?.id || null;
   }
@@ -129,6 +175,10 @@ function renderList() {
         minute: "2-digit",
       });
       const selectedClass = event.id === state.selectedId ? "selected" : "";
+      const sky = matchWeatherForDate(state.weather, event.date);
+      const skyHtml = sky
+        ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}% clouds</span>`
+        : "";
 
       return `
         <article class="event-row ${selectedClass}" data-id="${event.id}" role="listitem">
@@ -138,7 +188,10 @@ function renderList() {
             <span class="event-countdown">${formatCountdown(event.date, now)}</span>
           </div>
           <div>
-            <div class="event-category">${event.categoryLabel}</div>
+            <div class="event-meta-line">
+              <span class="event-category">${event.categoryLabel}</span>
+              ${skyHtml}
+            </div>
             <h3 class="event-title">${event.title}</h3>
             <p class="event-summary">${event.summary}</p>
           </div>
@@ -164,17 +217,61 @@ function renderList() {
   els.eventList.querySelectorAll(".ics-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const target = state.events.find((ev) => ev.id === btn.dataset.id);
+      const target = getAllEvents().find((ev) => ev.id === btn.dataset.id);
       if (target) downloadEventIcs(target, state.location);
     });
   });
 }
 
-function recomputeAndRender() {
+async function loadLiveFeeds(gen) {
+  const loc = state.location;
+  state.issStatus = "SYNCING ISS...";
   renderLocationHeader();
-  state.events = buildUpcomingEvents(state.location);
+
+  // Weather + ISS load independently so neither blocks the other
+  fetchSkyConditions(loc)
+    .then((weatherData) => {
+      if (gen !== loadGeneration) return;
+      state.weather = weatherData;
+      renderLocationHeader();
+      renderList();
+      renderInspector();
+    })
+    .catch(() => {
+      if (gen !== loadGeneration) return;
+      state.weather = null;
+      renderLocationHeader();
+    });
+
+  fetchIssTle()
+    .then((tle) => {
+      if (gen !== loadGeneration) return;
+      state.issEvents = computeVisibleIssPasses(tle, loc, new Date(), 7);
+      state.issStatus = tle.stale ? "ISS ORBIT STALE" : "";
+      renderLocationHeader();
+      renderList();
+      renderInspector();
+    })
+    .catch(() => {
+      if (gen !== loadGeneration) return;
+      state.issEvents = [];
+      state.issStatus = "ISS FEED OFFLINE";
+      renderLocationHeader();
+      renderList();
+      renderInspector();
+    });
+}
+
+function recomputeAndRender() {
+  const gen = ++loadGeneration;
+  state.weather = null;
+  state.issEvents = [];
+  state.astroEvents = buildUpcomingEvents(state.location);
+
+  renderLocationHeader();
   renderList();
   renderInspector();
+  loadLiveFeeds(gen);
 }
 
 // Filter tabs

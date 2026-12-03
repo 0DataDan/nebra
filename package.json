@@ -12,6 +12,7 @@
     "vite": "^8.4.0"
   },
   "dependencies": {
-    "astronomy-engine": "^2.1.19"
+    "astronomy-engine": "^2.1.19",
+    "satellite.js": "^7.2.0"
   }
 }

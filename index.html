@@ -23,6 +23,7 @@
         </div>
 
         <div class="location-bar">
+          <div id="sky-now-readout" class="sky-readout mono" aria-live="polite"></div>
           <button id="location-trigger" class="location-button" type="button">
             <span id="location-label">Kearny, NJ</span>
             <span id="location-coords" class="mono">40.7684° N, 74.1454° W</span>
@@ -52,11 +53,15 @@
           <div class="ledger-header">
             <nav class="filter-tabs" aria-label="Event categories">
               <button class="tab active" data-filter="all" type="button">All</button>
+              <button class="tab" data-filter="iss" type="button">ISS</button>
               <button class="tab" data-filter="moon" type="button">Moon</button>
               <button class="tab" data-filter="season" type="button">Seasons</button>
               <button class="tab" data-filter="eclipse" type="button">Eclipses</button>
             </nav>
-            <div id="tz-readout" class="mono muted"></div>
+            <div class="ledger-meta">
+              <span id="feed-status" class="mono muted"></span>
+              <span id="tz-readout" class="mono muted"></span>
+            </div>
           </div>
 
           <div id="event-list" class="event-list" role="list"></div>
