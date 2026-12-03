@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NEBRA — Local Sky Almanac & Event Locator</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+      rel="stylesheet"
+    />
+  </head>
+  <body>
+    <div id="app">
+      <header class="topbar">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true"></div>
+          <div>
+            <h1 class="brand-title">NEBRA</h1>
+            <p class="brand-subtitle">Local Sky Almanac</p>
+          </div>
+        </div>
+
+        <div class="location-bar">
+          <button id="location-trigger" class="location-button" type="button">
+            <span id="location-label">Kearny, NJ</span>
+            <span id="location-coords" class="mono">40.7684° N, 74.1454° W</span>
+          </button>
+          <button id="locate-me-btn" class="action-btn" type="button" title="Use browser location">
+            Locate
+          </button>
+        </div>
+      </header>
+
+      <div id="location-search-panel" class="location-drawer" hidden>
+        <form id="city-search-form" class="search-form">
+          <input
+            id="city-search-input"
+            type="text"
+            placeholder="Search city (e.g. Pasadena, Tokyo, Reykjavik)"
+            autocomplete="off"
+          />
+          <button type="submit" class="action-btn">Search</button>
+          <button type="button" id="close-search-btn" class="action-btn subtle">Close</button>
+        </form>
+        <ul id="city-search-results" class="search-results"></ul>
+      </div>
+
+      <main class="workspace">
+        <section class="ledger-column" aria-label="Upcoming celestial events">
+          <div class="ledger-header">
+            <nav class="filter-tabs" aria-label="Event categories">
+              <button class="tab active" data-filter="all" type="button">All</button>
+              <button class="tab" data-filter="moon" type="button">Moon</button>
+              <button class="tab" data-filter="season" type="button">Seasons</button>
+              <button class="tab" data-filter="eclipse" type="button">Eclipses</button>
+            </nav>
+            <div id="tz-readout" class="mono muted"></div>
+          </div>
+
+          <div id="event-list" class="event-list" role="list"></div>
+        </section>
+
+        <aside class="inspector-column" aria-label="Selected event details">
+          <div id="inspector-content" class="inspector-panel"></div>
+        </aside>
+      </main>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
