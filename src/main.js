@@ -10,6 +10,7 @@ import { buildUpcomingEvents } from "./astro-events.js";
 import { downloadEventIcs } from "./ics-export.js";
 import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
 import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
+import { mountSkyRadar } from "./radar-canvas.js";
 
 const state = {
   location: loadSavedLocation(),
@@ -127,10 +128,7 @@ function renderInspector() {
 
     <div class="telemetry-grid">${metricsHtml}</div>
 
-    <div class="radar-placeholder">
-      <p class="mono" style="color: var(--gold);">BEARING ${Math.round(event.azimuth)}° ${event.cardinal} · ALT ${event.altitude.toFixed(1)}°</p>
-      <p>2D Sky Radar & Mobile Live Compass mount here in Milestones 3–4.</p>
-    </div>
+    <div id="sky-radar-mount"></div>
 
     <p class="inspector-notes">${event.notes}</p>
 
@@ -138,6 +136,11 @@ function renderInspector() {
       Add to Calendar (.ics)
     </button>
   `;
+
+  const radarMount = document.getElementById("sky-radar-mount");
+  if (radarMount) {
+    mountSkyRadar(radarMount, event, state.location);
+  }
 
   document.getElementById("inspector-ics-btn")?.addEventListener("click", () => {
     downloadEventIcs(event, state.location);

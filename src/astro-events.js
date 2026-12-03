@@ -56,6 +56,7 @@ function collectFullMoons(now, observer, count = 6) {
       id: `full-moon-${exactDate.toISOString()}`,
       category: "moon",
       categoryLabel: "Lunar Phase",
+      body: "Moon",
       title: "Full Moon",
       date: exactDate,
       azimuth: hor.azimuth,
@@ -120,6 +121,7 @@ function collectSeasons(now, observer) {
         id: `season-${item.key}-${date.getFullYear()}`,
         category: "season",
         categoryLabel: "Solar Season",
+      body: "Sun",
         title: item.title,
         date,
         azimuth: hor.azimuth,
@@ -160,6 +162,7 @@ function collectLunarEclipses(now, observer, count = 3) {
         id: `lunar-eclipse-${peakDate.toISOString()}`,
         category: "eclipse",
         categoryLabel: "Lunar Eclipse",
+      body: "Moon",
         title: `${kind} Lunar Eclipse`,
         date: peakDate,
         azimuth: hor.azimuth,
@@ -201,6 +204,7 @@ function collectLocalSolarEclipses(now, observer, count = 2) {
       id: `solar-eclipse-${peakDate.toISOString()}`,
       category: "eclipse",
       categoryLabel: "Solar Eclipse",
+      body: "Sun",
       title: `${kind} Solar Eclipse`,
       date: peakDate,
       azimuth: hor.azimuth,
@@ -240,4 +244,25 @@ export function buildUpcomingEvents(location, now = new Date()) {
   ];
 
   return all.sort((a, b) => a.date - b.date);
+}
+
+export function sampleBodyTrack(bodyName, centerDate, location, halfWindowHours = 6, stepMinutes = 15) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const body = bodyName === "Sun" ? Astronomy.Body.Sun : Astronomy.Body.Moon;
+  const startMs = centerDate.getTime() - halfWindowHours * 3600000;
+  const endMs = centerDate.getTime() + halfWindowHours * 3600000;
+  const stepMs = stepMinutes * 60000;
+
+  const track = [];
+  for (let t = startMs; t <= endMs; t += stepMs) {
+    const date = new Date(t);
+    const hor = getHorizontalCoords(body, date, observer);
+    track.push({
+      date,
+      azimuth: hor.azimuth,
+      altitude: hor.altitude,
+      cardinal: hor.cardinal,
+    });
+  }
+  return track;
 }
