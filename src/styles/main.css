@@ -631,3 +631,29 @@ body {
   font-size: 0.68rem;
   font-variant-numeric: tabular-nums;
 }
+
+/* Milestone 4: Live Compass controls & guidance bar */
+.radar-controls {
+  display: flex;
+  gap: 0.4rem;
+}
+
+.scrubber-reset.active {
+  border-color: var(--gold);
+  color: var(--gold);
+  background: rgba(199, 173, 105, 0.08);
+}
+
+.compass-guidance {
+  border-top: 1px solid var(--border-hairline);
+  padding: 0.6rem 0.25rem;
+  text-align: center;
+  font-size: 0.72rem;
+  letter-spacing: 0.08em;
+  color: var(--text-primary);
+}
+
+.compass-guidance.aligned {
+  color: var(--gold);
+  background: rgba(199, 173, 105, 0.08);
+}

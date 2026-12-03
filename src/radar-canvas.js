@@ -1,4 +1,5 @@
 import { azimuthToCardinal, sampleBodyTrack } from "./astro-events.js";
+import { createCompassController, getAimGuidance } from "./compass.js";
 
 const COLORS = {
   bg: "#0b1110",
@@ -20,7 +21,6 @@ const DEG2RAD = Math.PI / 180;
 function polarToCanvas(azimuthDeg, altitudeDeg, cx, cy, radius, headingOffsetDeg = 0) {
   const clampedAlt = Math.max(0, Math.min(90, altitudeDeg));
   const r = radius * ((90 - clampedAlt) / 90);
-  // 0° North = top (-90° in canvas radians), clockwise toward East (90°)
   const angle = (azimuthDeg - headingOffsetDeg - 90) * DEG2RAD;
   return {
     x: cx + r * Math.cos(angle),
@@ -65,6 +65,8 @@ export function mountSkyRadar(container, event, location) {
   const peakIndex = isIss ? findPeakIndex(track, null) : findPeakIndex(track, event.date);
   let activeIndex = peakIndex;
   let headingOffsetDeg = 0;
+  let phoneAltitudeDeg = null;
+  let compassActive = false;
 
   container.innerHTML = `
     <div class="radar-module">
@@ -76,6 +78,8 @@ export function mountSkyRadar(container, event, location) {
       <div class="radar-canvas-wrap">
         <canvas class="radar-canvas" width="320" height="320" aria-label="Polar sky chart showing azimuth and altitude"></canvas>
       </div>
+
+      <div id="compass-guidance" class="compass-guidance mono" hidden></div>
 
       <div class="radar-readout mono">
         <div>
@@ -95,7 +99,10 @@ export function mountSkyRadar(container, event, location) {
       <div class="scrubber-wrap">
         <div class="scrubber-top">
           <span class="mono muted">${isIss ? "PASS TIMELINE" : "LOCAL SKY ARC (±6H)"}</span>
-          <button type="button" class="scrubber-reset mono" id="radar-peak-btn">Peak</button>
+          <div class="radar-controls">
+            <button type="button" class="scrubber-reset mono" id="radar-compass-btn">Live Compass</button>
+            <button type="button" class="scrubber-reset mono" id="radar-peak-btn">Peak</button>
+          </div>
         </div>
         <input
           type="range"
@@ -118,10 +125,20 @@ export function mountSkyRadar(container, event, location) {
   const ctx = canvas.getContext("2d");
   const scrubber = container.querySelector("#radar-scrubber");
   const peakBtn = container.querySelector("#radar-peak-btn");
+  const compassBtn = container.querySelector("#radar-compass-btn");
+  const guidanceEl = container.querySelector("#compass-guidance");
   const statusEl = container.querySelector("#radar-status-label");
   const azEl = container.querySelector("#radar-az-val");
   const altEl = container.querySelector("#radar-alt-val");
   const timeEl = container.querySelector("#radar-time-val");
+
+  function updateGuidanceBar(current) {
+    if (!compassActive || phoneAltitudeDeg === null) return;
+    const g = getAimGuidance(headingOffsetDeg, phoneAltitudeDeg, current.azimuth, current.altitude);
+    guidanceEl.hidden = false;
+    guidanceEl.textContent = g.text;
+    guidanceEl.className = g.aligned ? "compass-guidance mono aligned" : "compass-guidance mono";
+  }
 
   function draw() {
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -157,7 +174,7 @@ export function mountSkyRadar(container, event, location) {
       ctx.stroke();
     });
 
-    // Crosshairs (rotated by headingOffsetDeg)
+    // Crosshairs
     [0, 90].forEach((deg) => {
       const a1 = (deg - headingOffsetDeg - 90) * DEG2RAD;
       const a2 = a1 + Math.PI;
@@ -189,6 +206,17 @@ export function mountSkyRadar(container, event, location) {
     ctx.lineWidth = 1;
     ctx.stroke();
 
+    // Fixed 12-o'clock heading lubber mark when Live Compass is active
+    if (compassActive) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - radius - 2);
+      ctx.lineTo(cx - 4.5, cy - radius - 9);
+      ctx.lineTo(cx + 4.5, cy - radius - 9);
+      ctx.closePath();
+      ctx.fillStyle = COLORS.gold;
+      ctx.fill();
+    }
+
     // Altitude ring degree labels
     ctx.font = '500 9px "JetBrains Mono", monospace';
     ctx.fillStyle = COLORS.labelMuted;
@@ -211,13 +239,13 @@ export function mountSkyRadar(container, event, location) {
     ctx.textBaseline = "middle";
     cardinals.forEach((c) => {
       const a = (c.deg - headingOffsetDeg - 90) * DEG2RAD;
-      const lx = cx + (radius + 16) * Math.cos(a);
-      const ly = cy + (radius + 16) * Math.sin(a);
+      const lx = cx + (radius + 17) * Math.cos(a);
+      const ly = cy + (radius + 17) * Math.sin(a);
       ctx.fillStyle = c.color;
       ctx.fillText(c.label, lx, ly);
     });
 
-    // Trajectory arc (above-horizon segments only)
+    // Trajectory arc (above-horizon segments)
     ctx.save();
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
@@ -242,7 +270,6 @@ export function mountSkyRadar(container, event, location) {
     ctx.lineWidth = isIss ? 1.75 : 1.35;
     ctx.stroke();
 
-    // Start & end markers for ISS passes
     if (isIss && track.length >= 2) {
       const startPt = polarToCanvas(
         track[0].azimuth,
@@ -288,7 +315,6 @@ export function mountSkyRadar(container, event, location) {
       headingOffsetDeg
     );
 
-    // Bearing hairline from zenith to horizon rim along target azimuth
     const rimPos = polarToCanvas(current.azimuth, 0, cx, cy, radius, headingOffsetDeg);
     ctx.beginPath();
     ctx.moveTo(cx, cy);
@@ -298,7 +324,6 @@ export function mountSkyRadar(container, event, location) {
     ctx.stroke();
 
     if (isAbove) {
-      // Crisp geometric reticle (no blur/glow)
       ctx.beginPath();
       ctx.arc(targetPos.x, targetPos.y, 9, 0, Math.PI * 2);
       ctx.strokeStyle = COLORS.gold;
@@ -310,7 +335,6 @@ export function mountSkyRadar(container, event, location) {
       ctx.fillStyle = COLORS.gold;
       ctx.fill();
     } else {
-      // Pinned to horizon rim with dashed ring when below horizon
       ctx.save();
       ctx.setLineDash([2, 2]);
       ctx.beginPath();
@@ -327,13 +351,19 @@ export function mountSkyRadar(container, event, location) {
     ctx.fillStyle = COLORS.ringOuter;
     ctx.fill();
 
-    // Update text readouts
+    // Update readouts
     const cardinal = current.cardinal || azimuthToCardinal(current.azimuth);
     azEl.textContent = `${Math.round(current.azimuth)}° ${cardinal}`;
     altEl.textContent = `${current.altitude.toFixed(1)}°`;
     timeEl.textContent = formatShortTime(current.date);
 
-    if (isAbove) {
+    if (compassActive) {
+      statusEl.textContent = `HEADING ${Math.round(headingOffsetDeg)}° ${azimuthToCardinal(
+        headingOffsetDeg
+      )}`;
+      statusEl.className = "mono radar-status above";
+      updateGuidanceBar(current);
+    } else if (isAbove) {
       statusEl.textContent = activeIndex === peakIndex ? "PEAK · ABOVE HORIZON" : "ABOVE HORIZON";
       statusEl.className = "mono radar-status above";
     } else {
@@ -341,6 +371,51 @@ export function mountSkyRadar(container, event, location) {
       statusEl.className = "mono radar-status below";
     }
   }
+
+  const compass = createCompassController({
+    onUpdate({ heading, altitude }) {
+      headingOffsetDeg = heading;
+      phoneAltitudeDeg = altitude;
+      draw();
+    },
+    onUnavailable(reason) {
+      compassActive = false;
+      headingOffsetDeg = 0;
+      phoneAltitudeDeg = null;
+      compassBtn.textContent = "Live Compass";
+      compassBtn.classList.remove("active");
+      guidanceEl.hidden = false;
+      guidanceEl.className = "compass-guidance mono muted";
+      guidanceEl.textContent = reason;
+      draw();
+    },
+  });
+
+  compassBtn.addEventListener("click", async () => {
+    if (compassActive) {
+      compass.stop();
+      compassActive = false;
+      headingOffsetDeg = 0;
+      phoneAltitudeDeg = null;
+      compassBtn.textContent = "Live Compass";
+      compassBtn.classList.remove("active");
+      guidanceEl.hidden = true;
+      draw();
+      return;
+    }
+
+    guidanceEl.hidden = false;
+    guidanceEl.className = "compass-guidance mono muted";
+    guidanceEl.textContent = "CALIBRATING ORIENTATION SENSOR...";
+
+    const started = await compass.start();
+    if (started) {
+      compassActive = true;
+      compassBtn.textContent = "Stop Compass";
+      compassBtn.classList.add("active");
+      draw();
+    }
+  });
 
   scrubber.addEventListener("input", (e) => {
     activeIndex = Number(e.target.value);
@@ -361,5 +436,8 @@ export function mountSkyRadar(container, event, location) {
       draw();
     },
     redraw: draw,
+    destroy() {
+      compass.stop();
+    },
   };
 }

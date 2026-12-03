@@ -41,6 +41,7 @@ const els = {
 };
 
 let loadGeneration = 0;
+let activeRadar = null;
 
 function formatCountdown(targetDate, now = new Date()) {
   const diffMs = targetDate - now;
@@ -78,6 +79,10 @@ function renderLocationHeader() {
 }
 
 function renderInspector() {
+  if (activeRadar) {
+    activeRadar.destroy();
+    activeRadar = null;
+  }
   const visible = getFilteredEvents();
   const event = visible.find((e) => e.id === state.selectedId) || visible[0];
 
@@ -139,7 +144,7 @@ function renderInspector() {
 
   const radarMount = document.getElementById("sky-radar-mount");
   if (radarMount) {
-    mountSkyRadar(radarMount, event, state.location);
+    activeRadar = mountSkyRadar(radarMount, event, state.location);
   }
 
   document.getElementById("inspector-ics-btn")?.addEventListener("click", () => {
