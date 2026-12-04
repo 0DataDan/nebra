@@ -144,7 +144,7 @@ export function createCompassController({ onUpdate, onUnavailable }) {
 
 export function getAimGuidance(phoneHeading, phoneAlt, targetAz, targetAlt) {
   if (targetAlt < 0) {
-    return { aligned: false, text: "TARGET BELOW HORIZON" };
+    return { aligned: false, proximity: 0, text: "TARGET BELOW HORIZON" };
   }
 
   const azDelta = shortestAngleDelta(phoneHeading, targetAz);
@@ -152,10 +152,13 @@ export function getAimGuidance(phoneHeading, phoneAlt, targetAz, targetAlt) {
 
   const azAligned = Math.abs(azDelta) <= 12;
   const altAligned = Math.abs(altDelta) <= 12;
+  const maxErr = Math.max(Math.abs(azDelta), Math.abs(altDelta));
+  const proximity = maxErr <= 12 ? 1 : maxErr >= 36 ? 0 : (36 - maxErr) / 24;
 
   if (azAligned && altAligned) {
     return {
       aligned: true,
+      proximity: 1,
       text: `ALIGNED · ${Math.round(targetAz)}° AT ${Math.round(targetAlt)}° ALT`,
     };
   }
@@ -174,6 +177,7 @@ export function getAimGuidance(phoneHeading, phoneAlt, targetAz, targetAlt) {
 
   return {
     aligned: false,
+    proximity,
     text: `${turnText} · ${tiltText}`,
   };
 }

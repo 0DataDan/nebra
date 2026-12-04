@@ -1392,3 +1392,14 @@ body {
   white-space: normal;
   line-height: 1.25;
 }
+
+/* v1.4.2: Lock-On Proximity Feedback states */
+.radar-module.closing {
+  border-color: rgba(219, 185, 106, 0.42);
+}
+
+.compass-guidance.closing {
+  background: rgba(219, 185, 106, 0.12);
+  border-color: rgba(219, 185, 106, 0.45);
+  color: var(--gold);
+}
