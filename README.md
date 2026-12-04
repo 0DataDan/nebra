@@ -1,6 +1,6 @@
 # NEBRA
 
-A local sky almanac and event locator for naked-eye astronomy. NEBRA calculates upcoming Full Moons, solstices, equinoxes, locally visible solar and lunar eclipses, and visible International Space Station passes for your coordinates—paired with live cloud-cover forecasts, a 2D polar sky radar, and a mobile live compass.
+A local sky almanac and event locator for everyday stargazing. NEBRA calculates upcoming Full Moons, solstices, equinoxes, locally visible solar and lunar eclipses, and visible International Space Station passes for your coordinates—paired with live cloud-cover forecasts, a 2D polar sky radar, and a mobile live compass.
 
 **Live:** [nebra-neon.vercel.app](https://nebra-neon.vercel.app/)
 
@@ -11,7 +11,7 @@ Named after the ~3,600-year-old Nebra Sky Disk, the oldest known concrete depict
 ## What It Does
 
 - **Localized Event Ledger:** Automatically filters solar and lunar eclipses for actual visibility at your coordinates, computes local moonrise times and seasonal daylight length, and displays countdowns in your local timezone.
-- **Visible ISS Passes:** Propagates live ISS orbital elements forward 7 days and surfaces only passes that are realistically visible to the naked eye (peak elevation ≥ 15°, observer in darkness/twilight, and the station sunlit outside Earth's shadow).
+- **Visible ISS Passes:** Propagates live ISS orbital elements forward 7 days and surfaces only passes that are realistically visible without optics (peak elevation ≥ 15°, observer in darkness/twilight, and the station sunlit outside Earth's shadow).
 - **Live Sky Conditions:** Pulls 7-day hourly cloud cover from Open-Meteo and matches each upcoming event inside the forecast window with a plain-English sky verdict.
 - **2D Sky Radar & Time Scrubber:** Plots each event's real local azimuth and altitude arc on a polar horizon chart so desktop users can scrub through the timeline from rise to peak to set.
 - **Mobile Live Compass:** Uses `DeviceOrientationEvent` over HTTPS (with iOS permission flow and circular low-pass smoothing) to rotate the sky radar with your phone and guide you onto the target bearing and tilt.

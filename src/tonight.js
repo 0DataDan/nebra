@@ -9,7 +9,7 @@ const NAKED_EYE_PLANETS = [
   { key: "Mercury", body: Astronomy.Body.Mercury, tagline: "Elusive inner planet low near the twilight horizon" },
 ];
 
-// Curated naked-eye landmarks (J2000 RA in hours, Dec in degrees)
+// Curated visible sky landmarks (J2000 RA in hours, Dec in degrees)
 const SKY_LANDMARKS = [
   {
     id: "pleiades",
@@ -18,7 +18,7 @@ const SKY_LANDMARKS = [
     dec: 24.12,
     mag: 1.6,
     region: "Taurus · Open Star Cluster",
-    notes: "The unmistakable seven-star cluster embossed on the original 3,600-year-old Nebra Sky Disk. Easily spotted with the naked eye as a tight misty dipper of blue-white stars.",
+    notes: "The unmistakable seven-star cluster embossed on the original 3,600-year-old Nebra Sky Disk. Easily visible without optics as a tight misty dipper of blue-white stars.",
   },
   {
     id: "sirius",
@@ -391,7 +391,7 @@ export function buildTonightTargets(location, now = new Date()) {
     sortPriority: moonUpNow ? 10 : 35,
   });
 
-  // 2. Visible Naked-Eye Planets Tonight
+  // 2. Visible Planets Tonight
   for (const planet of NAKED_EYE_PLANETS) {
     const stats = sampleWindowStats(
       (d) => getBodyHorizon(planet.body, d, observer),

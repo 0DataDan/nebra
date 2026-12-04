@@ -56,7 +56,27 @@ function formatShortTime(date) {
   });
 }
 
-export function mountSkyRadar(container, event, location) {
+function getLockedVisibilityLine(event, skyCondition) {
+  if (event.categoryLabel === "Solar Eclipse") {
+    return "LOCKED · SOLAR GLASSES REQUIRED";
+  }
+
+  if (skyCondition && skyCondition.quality === "poor") {
+    return `LOCKED · OBSCURED (${skyCondition.pct}% CLOUDS)`;
+  }
+
+  let cue = "VISIBLE";
+  if (event.category === "iss") cue = "VISIBLE · MOVING WHITE DOT";
+  else if (event.subCategory === "planet") cue = "VISIBLE · STEADY PLANET";
+  else if (event.id === "tonight-star-pleiades") cue = "VISIBLE · 7-STAR CLUSTER";
+  else if (event.subCategory === "star") cue = "VISIBLE · BRIGHT STAR";
+  else if (event.category === "shower") cue = "VISIBLE · SCAN WIDE SKY";
+  else if (event.body === "Moon") cue = "VISIBLE · LUNAR TARGET";
+
+  return `LOCKED · ${cue}`;
+}
+
+export function mountSkyRadar(container, event, location, skyCondition = null) {
   const isIss = event.category === "iss" && Array.isArray(event.track) && event.track.length > 0;
   const isTonight = Boolean(event.isTonightTarget);
   const track = sampleEventTrack(event, location, 6, 15);
@@ -66,6 +86,8 @@ export function mountSkyRadar(container, event, location) {
   let headingOffsetDeg = 0;
   let phoneAltitudeDeg = null;
   let compassActive = false;
+  let isAlignedNow = false;
+  let wasAligned = false;
 
   container.innerHTML = `
     <div class="radar-module">
@@ -120,6 +142,7 @@ export function mountSkyRadar(container, event, location) {
     </div>
   `;
 
+  const radarModule = container.querySelector(".radar-module");
   const canvas = container.querySelector(".radar-canvas");
   const ctx = canvas.getContext("2d");
   const scrubber = container.querySelector("#radar-scrubber");
@@ -131,12 +154,28 @@ export function mountSkyRadar(container, event, location) {
   const altEl = container.querySelector("#radar-alt-val");
   const timeEl = container.querySelector("#radar-time-val");
 
-  function updateGuidanceBar(current) {
-    if (!compassActive || phoneAltitudeDeg === null) return;
+  function syncAlignmentState(current) {
+    if (!compassActive || phoneAltitudeDeg === null) {
+      isAlignedNow = false;
+      wasAligned = false;
+      radarModule.classList.remove("locked");
+      return;
+    }
+
     const g = getAimGuidance(headingOffsetDeg, phoneAltitudeDeg, current.azimuth, current.altitude);
+    isAlignedNow = g.aligned;
+
+    if (isAlignedNow && !wasAligned && typeof navigator.vibrate === "function") {
+      navigator.vibrate(35);
+    }
+    wasAligned = isAlignedNow;
+
+    radarModule.classList.toggle("locked", isAlignedNow);
     guidanceEl.hidden = false;
-    guidanceEl.textContent = g.text;
-    guidanceEl.className = g.aligned ? "compass-guidance mono aligned" : "compass-guidance mono";
+    guidanceEl.textContent = isAlignedNow
+      ? getLockedVisibilityLine(event, skyCondition)
+      : g.text;
+    guidanceEl.className = isAlignedNow ? "compass-guidance mono aligned" : "compass-guidance mono";
   }
 
   function draw() {
@@ -150,6 +189,9 @@ export function mountSkyRadar(container, event, location) {
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const current = track[activeIndex];
+    syncAlignmentState(current);
+
     const size = displaySize;
     const cx = size / 2;
     const cy = size / 2;
@@ -198,12 +240,22 @@ export function mountSkyRadar(container, event, location) {
       ctx.stroke();
     }
 
-    // Outer horizon ring (0°)
+    // Outer horizon ring (0°) — snaps to solid gold on Compass Lock
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = COLORS.ringOuter;
-    ctx.lineWidth = 1;
+    ctx.strokeStyle = isAlignedNow ? COLORS.gold : COLORS.ringOuter;
+    ctx.lineWidth = isAlignedNow ? 2 : 1;
     ctx.stroke();
+
+    // Vertical 12-o'clock sightline on Compass Lock
+    if (isAlignedNow) {
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx, cy - radius);
+      ctx.strokeStyle = "rgba(199, 173, 105, 0.55)";
+      ctx.lineWidth = 1.25;
+      ctx.stroke();
+    }
 
     // Fixed 12-o'clock heading lubber mark when Live Compass is active
     if (compassActive) {
@@ -303,7 +355,6 @@ export function mountSkyRadar(container, event, location) {
     ctx.restore();
 
     // Active scrubbed point
-    const current = track[activeIndex];
     const isAbove = current.altitude >= 0;
     const targetPos = polarToCanvas(
       current.azimuth,
@@ -323,16 +374,42 @@ export function mountSkyRadar(container, event, location) {
     ctx.stroke();
 
     if (isAbove) {
-      ctx.beginPath();
-      ctx.arc(targetPos.x, targetPos.y, 9, 0, Math.PI * 2);
-      ctx.strokeStyle = COLORS.gold;
-      ctx.lineWidth = 1.25;
-      ctx.stroke();
+      if (isAlignedNow) {
+        // Mechanical lock-on outer ring + 4 crosshair ticks
+        ctx.beginPath();
+        ctx.arc(targetPos.x, targetPos.y, 14, 0, Math.PI * 2);
+        ctx.strokeStyle = COLORS.gold;
+        ctx.lineWidth = 1.75;
+        ctx.stroke();
 
-      ctx.beginPath();
-      ctx.arc(targetPos.x, targetPos.y, 3.2, 0, Math.PI * 2);
-      ctx.fillStyle = COLORS.gold;
-      ctx.fill();
+        const tickInner = 11;
+        const tickOuter = 19;
+        [0, 90, 180, 270].forEach((deg) => {
+          const a = deg * DEG2RAD;
+          ctx.beginPath();
+          ctx.moveTo(targetPos.x + tickInner * Math.cos(a), targetPos.y + tickInner * Math.sin(a));
+          ctx.lineTo(targetPos.x + tickOuter * Math.cos(a), targetPos.y + tickOuter * Math.sin(a));
+          ctx.strokeStyle = COLORS.gold;
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        });
+
+        ctx.beginPath();
+        ctx.arc(targetPos.x, targetPos.y, 4.2, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS.bone;
+        ctx.fill();
+      } else {
+        ctx.beginPath();
+        ctx.arc(targetPos.x, targetPos.y, 9, 0, Math.PI * 2);
+        ctx.strokeStyle = COLORS.gold;
+        ctx.lineWidth = 1.25;
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.arc(targetPos.x, targetPos.y, 3.2, 0, Math.PI * 2);
+        ctx.fillStyle = COLORS.gold;
+        ctx.fill();
+      }
     } else {
       ctx.save();
       ctx.setLineDash([2, 2]);
@@ -357,11 +434,10 @@ export function mountSkyRadar(container, event, location) {
     timeEl.textContent = formatShortTime(current.date);
 
     if (compassActive) {
-      statusEl.textContent = `HEADING ${Math.round(headingOffsetDeg)}° ${azimuthToCardinal(
-        headingOffsetDeg
-      )}`;
+      statusEl.textContent = isAlignedNow
+        ? "TARGET LOCKED"
+        : `HEADING ${Math.round(headingOffsetDeg)}° ${azimuthToCardinal(headingOffsetDeg)}`;
       statusEl.className = "mono radar-status above";
-      updateGuidanceBar(current);
     } else if (isAbove) {
       statusEl.textContent = activeIndex === peakIndex ? (isTonight && event.isUpNow ? "LIVE · ABOVE HORIZON" : "PEAK · ABOVE HORIZON") : "ABOVE HORIZON";
       statusEl.className = "mono radar-status above";

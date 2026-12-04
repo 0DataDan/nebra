@@ -114,7 +114,7 @@ function renderInspector() {
   if (!event) {
     const emptyMsg =
       state.filter === "iss"
-        ? "No visible naked-eye ISS passes over this location in the next 7 days. Orbital geometry shifts every few weeks."
+        ? "No visible ISS passes over this location in the next 7 days. Orbital geometry shifts every few weeks."
         : "No upcoming events in this category.";
     els.inspector.innerHTML = `<p class="muted">${emptyMsg}</p>`;
     return;
@@ -175,7 +175,7 @@ function renderInspector() {
 
   const radarMount = document.getElementById("sky-radar-mount");
   if (radarMount) {
-    activeRadar = mountSkyRadar(radarMount, event, state.location);
+    activeRadar = mountSkyRadar(radarMount, event, state.location, skyMatch || state.weather?.current || null);
   }
 
   document.getElementById("inspector-ics-btn")?.addEventListener("click", () => {
@@ -192,7 +192,7 @@ function renderList() {
       state.filter === "iss"
         ? state.issStatus === "SYNCING ISS..."
           ? "Calculating visible ISS passes for your coordinates..."
-          : "No naked-eye visible ISS passes (≥15° elevation in dark skies) over this location in the next 7 days."
+          : "No visible ISS passes (≥15° elevation in dark skies) over this location in the next 7 days."
         : "No upcoming events in this category.";
     els.eventList.innerHTML = `<div class="empty-state">${emptyMsg}</div>`;
     return;

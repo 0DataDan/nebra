@@ -174,7 +174,7 @@ function collectLunarEclipses(now, observer, count = 3) {
         }.`,
         notes: `Earth's shadow sweeps across the Moon while it is ${hor.altitude.toFixed(
           1
-        )}° above your ${hor.cardinal} horizon. Safe to view directly with the naked eye or binoculars.`,
+        )}° above your ${hor.cardinal} horizon. Safe to view directly without binoculars or a telescope.`,
         metrics: [
           { label: "Eclipse Type", value: kind },
           { label: "Umbral Coverage", value: `${obscurationPct}%` },
