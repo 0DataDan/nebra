@@ -1,5 +1,5 @@
 import { azimuthToCardinal, sampleEventTrack } from "./astro-events.js";
-import { altitudeLabel } from "./tonight.js";
+import { altitudeLabel, getSkyContextBodies } from "./tonight.js";
 import { createCompassController, getAimGuidance } from "./compass.js";
 import { unlockLockAudio, playLockClick } from "./sound.js";
 
@@ -85,6 +85,10 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
   let wasAligned = false;
   let lockProximity = 0;
   let displaySize = 260;
+
+  // Cache star-hopping context bodies per timestamp so 60fps compass redraws stay instant
+  let cachedContextTime = null;
+  let cachedContextBodies = [];
 
   container.innerHTML = `
     <div class="radar-module">
@@ -212,6 +216,15 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
         : "compass-guidance mono";
   }
 
+  function getContextForDate(date) {
+    const t = date.getTime();
+    if (cachedContextTime !== t) {
+      cachedContextTime = t;
+      cachedContextBodies = getSkyContextBodies(location, date, event);
+    }
+    return cachedContextBodies;
+  }
+
   function draw() {
     if (!track.length) return;
     const current = track[activeIndex];
@@ -313,6 +326,50 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       ctx.fillText(c.label, lx, ly);
     });
 
+    // Star-hopping context anchors (other visible Moon, planets & bright stars at this exact time)
+    const targetPos = projectPoint(current.azimuth, Math.max(0, current.altitude), cx, cy, radius);
+    const contextBodies = getContextForDate(current.date);
+    const placedLabels = [{ x: targetPos.x, y: targetPos.y }];
+
+    contextBodies.forEach((body) => {
+      const pos = projectPoint(body.azimuth, body.altitude, cx, cy, radius);
+      const isMoon = body.kind === "moon";
+      const isPlanet = body.kind === "planet";
+
+      // Draw faint reference dot
+      if (isMoon) {
+        ctx.beginPath();
+        ctx.arc(pos.x, pos.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "rgba(236, 232, 217, 0.16)";
+        ctx.fill();
+      }
+
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, isMoon ? 2.6 : isPlanet ? 2.2 : 1.5, 0, Math.PI * 2);
+      ctx.fillStyle = isMoon
+        ? "rgba(236, 232, 217, 0.72)"
+        : isPlanet
+          ? "rgba(203, 213, 225, 0.58)"
+          : "rgba(148, 163, 184, 0.42)";
+      ctx.fill();
+
+      // Label with collision avoidance against active target and higher-priority anchors
+      const lx = pos.x + 5;
+      const ly = pos.y - 4;
+      const collides = placedLabels.some(
+        (p) => Math.abs(p.x - lx) < 34 && Math.abs(p.y - ly) < 13
+      );
+      if (!collides) {
+        placedLabels.push({ x: lx, y: ly });
+        ctx.font = '9px "JetBrains Mono", monospace';
+        ctx.fillStyle = isMoon || isPlanet ? "rgba(203, 213, 225, 0.65)" : "rgba(148, 163, 184, 0.48)";
+        ctx.textAlign = pos.x > cx + radius * 0.55 ? "right" : "left";
+        ctx.textBaseline = "middle";
+        const drawX = pos.x > cx + radius * 0.55 ? pos.x - 5 : lx;
+        ctx.fillText(body.label, drawX, ly);
+      }
+    });
+
     // Trajectory arc (above-horizon segments)
     ctx.beginPath();
     let drawingSegment = false;
@@ -335,7 +392,6 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
 
     // Active target marker
     const isAbove = current.altitude >= 0;
-    const targetPos = projectPoint(current.azimuth, Math.max(0, current.altitude), cx, cy, radius);
 
     if (isAbove) {
       if (isAlignedNow) {
@@ -362,9 +418,8 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
         ctx.fillStyle = COLORS.bone;
         ctx.fill();
       } else {
-        // Contracting mechanical proximity ring + approach ticks when closing in
         if (compassActive && lockProximity > 0) {
-          const approachR = 26 - lockProximity * 12; // contracts from 26px -> 14px
+          const approachR = 26 - lockProximity * 12;
           const alpha = (0.22 + lockProximity * 0.63).toFixed(2);
 
           ctx.beginPath();
@@ -407,7 +462,10 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
 
     // Telemetry readouts
     azEl.textContent = `${Math.round(current.azimuth)}° ${current.cardinal}`;
-    altEl.textContent = current.altitude >= 0 ? `${current.altitude.toFixed(1)}° · ${altitudeLabel(current.altitude)}` : `${current.altitude.toFixed(1)}°`;
+    altEl.textContent =
+      current.altitude >= 0
+        ? `${current.altitude.toFixed(1)}° · ${altitudeLabel(current.altitude)}`
+        : `${current.altitude.toFixed(1)}°`;
     timeEl.textContent = formatClock(current.date);
 
     if (compassActive) {
@@ -439,6 +497,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       compassActive = false;
       compassBtn.classList.remove("active");
       compassBtn.textContent = "Live Compass";
+      if (hintEl) hintEl.hidden = true;
       guidanceEl.hidden = false;
       guidanceEl.className = "compass-guidance mono";
       guidanceEl.textContent = msg;

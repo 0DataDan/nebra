@@ -526,3 +526,107 @@ export function buildTonightTargets(location, now = new Date()) {
 
   return targets.sort((a, b) => a.sortTime - b.sortTime || a.sortPriority - b.sortPriority);
 }
+
+const CONTEXT_STAR_LABELS = {
+  pleiades: "Pleiades",
+  sirius: "Sirius",
+  orion: "Orion",
+  capella: "Capella",
+  polaris: "Polaris",
+  "big-dipper": "Dipper",
+  vega: "Vega",
+  arcturus: "Arcturus",
+};
+
+// Returns nearby visible sky anchors (Moon, planets, bright landmarks) for radar star-hopping
+export function getSkyContextBodies(location, date, excludeEvent = null) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const results = [];
+  const excludeId = excludeEvent?.id || "";
+  const excludeBody = excludeEvent?.body || "";
+
+  // 1. Moon
+  if (excludeId !== "tonight-moon" && excludeBody !== "Moon") {
+    const h = getBodyHorizon(Astronomy.Body.Moon, date, observer);
+    if (h.altitude >= 3) {
+      results.push({ id: "ctx-moon", label: "Moon", kind: "moon", azimuth: h.azimuth, altitude: h.altitude });
+    }
+  }
+
+  // 2. Naked-eye planets
+  for (const planet of VISIBLE_PLANETS) {
+    if (excludeId === `tonight-planet-${planet.key.toLowerCase()}` || excludeBody === planet.key) {
+      continue;
+    }
+    const h = getBodyHorizon(planet.body, date, observer);
+    if (h.altitude >= 4) {
+      results.push({
+        id: `ctx-${planet.key.toLowerCase()}`,
+        label: planet.key,
+        kind: "planet",
+        azimuth: h.azimuth,
+        altitude: h.altitude,
+      });
+    }
+  }
+
+  // 3. Bright anchor stars / clusters
+  for (const star of SKY_LANDMARKS) {
+    const shortLabel = CONTEXT_STAR_LABELS[star.id];
+    if (!shortLabel) continue;
+    if (excludeId === `tonight-star-${star.id}`) continue;
+    if (
+      typeof excludeEvent?.ra === "number" &&
+      Math.abs(excludeEvent.ra - star.ra) < 0.05 &&
+      Math.abs(excludeEvent.dec - star.dec) < 0.2
+    ) {
+      continue;
+    }
+
+    const h = getFixedHorizon(star.ra, star.dec, date, observer);
+    if (h.altitude >= 6) {
+      results.push({
+        id: `ctx-${star.id}`,
+        label: shortLabel,
+        kind: "star",
+        azimuth: h.azimuth,
+        altitude: h.altitude,
+      });
+    }
+  }
+
+  return results;
+}
+
+// Local Sunset -> True Dark (Astronomical Dusk, -18°) -> Sunrise timeline
+export function getTwilightTimeline(location, now = new Date()) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const sunNow = getBodyHorizon(Astronomy.Body.Sun, now, observer);
+  const isPastSunset = sunNow.altitude < -0.83;
+
+  const sunsetAnchor = isPastSunset ? new Date(now.getTime() - 15 * 3600000) : now;
+  const sunsetTime = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, sunsetAnchor, 1.5);
+  const sunset = sunsetTime ? sunsetTime.date : null;
+
+  const duskSearchStart = sunset || now;
+  const astroDusk = Astronomy.SearchAltitude(Astronomy.Body.Sun, observer, -1, duskSearchStart, 0.75, -18);
+  const nauticalDusk = !astroDusk
+    ? Astronomy.SearchAltitude(Astronomy.Body.Sun, observer, -1, duskSearchStart, 0.75, -12)
+    : null;
+  const trueDark = astroDusk ? astroDusk.date : nauticalDusk ? nauticalDusk.date : null;
+
+  const sunriseAnchor = isPastSunset ? now : sunset || now;
+  const sunriseTime = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, sunriseAnchor, 1.5);
+  const sunrise = sunriseTime ? sunriseTime.date : null;
+
+  let phase = "daylight";
+  if (sunNow.altitude <= -18) phase = "dark";
+  else if (sunNow.altitude < -0.83) phase = "twilight";
+
+  return {
+    phase,
+    sunsetText: sunset ? formatTimeShort(sunset) : "--",
+    trueDarkText: trueDark ? formatTimeShort(trueDark) : "No true dark",
+    sunriseText: sunrise ? formatTimeShort(sunrise) : "--",
+  };
+}

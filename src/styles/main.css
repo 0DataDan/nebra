@@ -1828,3 +1828,48 @@ body {
     height: 22px;
   }
 }
+
+/* v1.6: Twilight & Dark-Sky Window Strip */
+.twilight-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem;
+  padding: 0.62rem 0.9rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-subtle);
+  background: var(--surface-card);
+  margin-bottom: 0.55rem;
+}
+
+.twilight-step {
+  display: flex;
+  flex-direction: column;
+  gap: 0.14rem;
+  min-width: 0;
+}
+
+.twilight-label {
+  font-size: 0.62rem;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: #7d90ad;
+}
+
+.twilight-time {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: #e2e8f0;
+  white-space: nowrap;
+}
+
+.twilight-step.is-active .twilight-label,
+.twilight-step.is-active .twilight-time {
+  color: var(--gold);
+}
+
+.twilight-arrow {
+  color: rgba(255, 255, 255, 0.22);
+  font-size: 0.8rem;
+  flex-shrink: 0;
+}

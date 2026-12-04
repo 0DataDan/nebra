@@ -7,7 +7,7 @@ import {
   searchCities,
 } from "./location.js";
 import { buildUpcomingEvents } from "./astro-events.js";
-import { buildTonightTargets, buildMeteorShowers, classifyNightBucket } from "./tonight.js";
+import { buildTonightTargets, buildMeteorShowers, classifyNightBucket, getTwilightTimeline } from "./tonight.js";
 import { downloadEventIcs } from "./ics-export.js";
 import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
 import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
@@ -265,6 +265,28 @@ function buildVerdictBannerHtml(now = new Date()) {
       </div>
       <p class="verdict-detail">${detail}</p>
     </section>
+  `;
+}
+
+function buildTwilightBarHtml(now = new Date()) {
+  const tw = getTwilightTimeline(state.location, now);
+  return `
+    <div class="twilight-bar" aria-label="Tonight's dark-sky window">
+      <div class="twilight-step ${tw.phase === "twilight" ? "is-active" : ""}">
+        <span class="twilight-label mono">Sunset</span>
+        <span class="twilight-time mono">${tw.sunsetText}</span>
+      </div>
+      <span class="twilight-arrow" aria-hidden="true">→</span>
+      <div class="twilight-step ${tw.phase === "dark" ? "is-active" : ""}">
+        <span class="twilight-label mono">True Dark</span>
+        <span class="twilight-time mono">${tw.trueDarkText}</span>
+      </div>
+      <span class="twilight-arrow" aria-hidden="true">→</span>
+      <div class="twilight-step">
+        <span class="twilight-label mono">Sunrise</span>
+        <span class="twilight-time mono">${tw.sunriseText}</span>
+      </div>
+    </div>
   `;
 }
 
@@ -537,7 +559,7 @@ function renderList() {
       )
       .join("");
 
-    els.eventList.innerHTML = `${buildVerdictBannerHtml(now)}${groupsHtml}`;
+    els.eventList.innerHTML = `${buildVerdictBannerHtml(now)}${buildTwilightBarHtml(now)}${groupsHtml}`;
   } else {
     els.eventList.innerHTML = visible
       .map((event) => {
