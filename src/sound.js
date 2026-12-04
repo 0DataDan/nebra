@@ -19,28 +19,43 @@ export function unlockLockAudio() {
   }
 }
 
-function scheduleRadarPip(ctx, startTime, freqHz, duration = 0.036, peakGain = 0.09) {
+function scheduleSonarPing(ctx, startTime, freqHz, peakGain, decaySec) {
+  // Fundamental resonant sine
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
-
   osc.type = "sine";
   osc.frequency.setValueAtTime(freqHz, startTime);
+  osc.frequency.exponentialRampToValueAtTime(freqHz * 0.992, startTime + decaySec);
 
   gain.gain.setValueAtTime(0.0001, startTime);
-  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.004);
-  gain.gain.setValueAtTime(peakGain, startTime + duration - 0.01);
-  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
+  gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
+  gain.gain.exponentialRampToValueAtTime(0.0001, startTime + decaySec);
 
   osc.connect(gain);
   gain.connect(ctx.destination);
   osc.start(startTime);
-  osc.stop(startTime + duration + 0.005);
+  osc.stop(startTime + decaySec + 0.02);
+
+  // Subtle octave overtone for a glassy sonar sheen (decays faster)
+  const overtone = ctx.createOscillator();
+  const overtoneGain = ctx.createGain();
+  overtone.type = "sine";
+  overtone.frequency.setValueAtTime(freqHz * 2, startTime);
+
+  overtoneGain.gain.setValueAtTime(0.0001, startTime);
+  overtoneGain.gain.linearRampToValueAtTime(peakGain * 0.16, startTime + 0.005);
+  overtoneGain.gain.exponentialRampToValueAtTime(0.0001, startTime + decaySec * 0.35);
+
+  overtone.connect(overtoneGain);
+  overtoneGain.connect(ctx.destination);
+  overtone.start(startTime);
+  overtone.stop(startTime + decaySec * 0.4);
 }
 
-// Deep mechanical detent click followed by two short navigational radar pips
+// Deep mechanical detent click paired with a resonant submarine-style sonar ping
 export function playLockClick() {
   const nowMs = performance.now();
-  if (nowMs - lastClickMs < 700) return;
+  if (nowMs - lastClickMs < 850) return;
   lastClickMs = nowMs;
 
   const ctx = getAudioContext();
@@ -90,7 +105,7 @@ export function playLockClick() {
   noise.start(t0);
   noise.stop(t0 + 0.015);
 
-  // 3. Dual navigational radar pips (A5 -> D6, crisp & restrained)
-  scheduleRadarPip(ctx, t0 + 0.045, 880, 0.035, 0.085);
-  scheduleRadarPip(ctx, t0 + 0.115, 1175, 0.042, 0.095);
+  // 3. Resonant sonar ping + subtle spatial echo
+  scheduleSonarPing(ctx, t0 + 0.032, 660, 0.11, 0.42);
+  scheduleSonarPing(ctx, t0 + 0.195, 660, 0.025, 0.34);
 }
