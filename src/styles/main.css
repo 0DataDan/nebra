@@ -798,3 +798,85 @@ body {
     padding: 0.9rem 0.85rem 1rem;
   }
 }
+
+/* v1.1.2: Streamlined mobile full-screen inspector sheet */
+.mobile-sheet-bar {
+  display: none;
+}
+
+@media (max-width: 900px) {
+  body.sheet-open {
+    overflow: hidden;
+  }
+
+  .inspector-column {
+    display: none;
+  }
+
+  .inspector-column.mobile-open {
+    display: block;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--bg-obsidian);
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 0 1rem 2.25rem;
+  }
+
+  .mobile-sheet-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    background: var(--bg-obsidian);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 0.75rem 0;
+    margin-bottom: 0.9rem;
+    font-size: 0.7rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+  }
+
+  .inspector-panel {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .inspector-kicker {
+    display: none;
+  }
+
+  .inspector-title {
+    order: 1;
+    margin-bottom: 0.2rem;
+  }
+
+  .inspector-datetime {
+    order: 2;
+    margin-bottom: 0.9rem;
+  }
+
+  #sky-radar-mount {
+    order: 3;
+  }
+
+  .telemetry-grid {
+    order: 4;
+  }
+
+  .inspector-notes {
+    order: 5;
+  }
+
+  #inspector-ics-btn {
+    order: 6;
+  }
+
+  .scrubber-reset {
+    padding: 0.42rem 0.75rem;
+    font-size: 0.72rem;
+  }
+}

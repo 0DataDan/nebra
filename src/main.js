@@ -23,6 +23,7 @@ const state = {
   weather: null,
   issStatus: "",
   selectedId: null,
+  mobileSheetOpen: false,
 };
 
 const els = {
@@ -39,12 +40,30 @@ const els = {
   feedStatus: document.getElementById("feed-status"),
   tzReadout: document.getElementById("tz-readout"),
   eventList: document.getElementById("event-list"),
+  inspectorColumn: document.querySelector(".inspector-column"),
   inspector: document.getElementById("inspector-content"),
   tabs: document.querySelectorAll(".tab"),
 };
 
 let loadGeneration = 0;
 let activeRadar = null;
+
+function openMobileInspector() {
+  state.mobileSheetOpen = true;
+  els.inspectorColumn?.classList.add("mobile-open");
+  document.body.classList.add("sheet-open");
+  if (els.inspectorColumn) els.inspectorColumn.scrollTop = 0;
+}
+
+function closeMobileInspector() {
+  state.mobileSheetOpen = false;
+  els.inspectorColumn?.classList.remove("mobile-open");
+  document.body.classList.remove("sheet-open");
+  if (window.matchMedia("(max-width: 900px)").matches && activeRadar) {
+    activeRadar.destroy();
+    activeRadar = null;
+  }
+}
 
 function formatCountdown(targetDate, now = new Date()) {
   const diffMs = targetDate - now;
@@ -160,6 +179,10 @@ function renderInspector() {
        </button>`;
 
   els.inspector.innerHTML = `
+    <div class="mobile-sheet-bar">
+      <button id="mobile-back-btn" class="action-btn subtle" type="button">← Back to List</button>
+      <span class="mono muted">${event.categoryLabel}</span>
+    </div>
     <p class="inspector-kicker">${event.categoryLabel}</p>
     <h2 class="inspector-title">${event.title}</h2>
     <p class="inspector-datetime">${fullDateStr}</p>
@@ -177,6 +200,10 @@ function renderInspector() {
   if (radarMount) {
     activeRadar = mountSkyRadar(radarMount, event, state.location, skyMatch || state.weather?.current || null);
   }
+
+  document.getElementById("mobile-back-btn")?.addEventListener("click", () => {
+    closeMobileInspector();
+  });
 
   document.getElementById("inspector-ics-btn")?.addEventListener("click", () => {
     downloadEventIcs(event, state.location);
@@ -271,6 +298,7 @@ function renderList() {
     row.addEventListener("click", (e) => {
       if (e.target.closest(".ics-btn")) return;
       state.selectedId = row.dataset.id;
+      openMobileInspector();
       renderList();
       renderInspector();
     });
@@ -344,6 +372,7 @@ els.tabs.forEach((tab) => {
     els.tabs.forEach((t) => t.classList.remove("active"));
     tab.classList.add("active");
     state.filter = tab.dataset.filter;
+    closeMobileInspector();
     renderList();
     renderInspector();
   });
@@ -366,7 +395,11 @@ els.locateMeBtn.addEventListener("click", async () => {
     state.location = loc;
     saveLocation(loc);
     els.searchPanel.hidden = true;
-    recomputeAndRender();
+    window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.mobileSheetOpen) closeMobileInspector();
+});
+
+recomputeAndRender();
   } catch {
     els.searchPanel.hidden = false;
     els.searchInput.focus();
