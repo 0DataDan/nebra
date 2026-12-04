@@ -32,7 +32,6 @@ const els = {
   locationCoords: document.getElementById("location-coords"),
   locationTrigger: document.getElementById("location-trigger"),
   locateMeBtn: document.getElementById("locate-me-btn"),
-  nightModeBtn: document.getElementById("night-mode-btn"),
   skyNowReadout: document.getElementById("sky-now-readout"),
   searchPanel: document.getElementById("location-search-panel"),
   searchForm: document.getElementById("city-search-form"),
@@ -49,32 +48,6 @@ const els = {
 
 let loadGeneration = 0;
 let activeRadar = null;
-
-const NIGHT_STORAGE_KEY = "nebra_night_vision";
-
-function applyNightVision(enabled) {
-  if (enabled) {
-    document.documentElement.dataset.theme = "night";
-  } else {
-    delete document.documentElement.dataset.theme;
-  }
-
-  if (els.nightModeBtn) {
-    els.nightModeBtn.setAttribute("aria-pressed", String(enabled));
-    els.nightModeBtn.classList.toggle("active", enabled);
-  }
-
-  const themeMeta = document.querySelector('meta[name="theme-color"]');
-  if (themeMeta) {
-    themeMeta.setAttribute("content", enabled ? "#080202" : "#0b111e");
-  }
-
-  try {
-    localStorage.setItem(NIGHT_STORAGE_KEY, enabled ? "1" : "0");
-  } catch {}
-
-  window.dispatchEvent(new CustomEvent("nebra-theme-change", { detail: { night: enabled } }));
-}
 
 function splitTitleBadge(title) {
   const m = title.match(/^(.+?)\s*\(([^)]+)\)$/);
@@ -456,7 +429,8 @@ els.locateMeBtn.addEventListener("click", async () => {
     state.location = loc;
     saveLocation(loc);
     els.searchPanel.hidden = true;
-    recomputeAndRender();
+    delete document.documentElement.dataset.theme;
+recomputeAndRender();
   } catch {
     els.searchPanel.hidden = false;
     els.searchInput.focus();
@@ -505,16 +479,5 @@ els.searchForm.addEventListener("submit", async (e) => {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.mobileSheetOpen) closeMobileInspector();
 });
-
-els.nightModeBtn?.addEventListener("click", () => {
-  const isNight = document.documentElement.dataset.theme === "night";
-  applyNightVision(!isNight);
-});
-
-try {
-  if (localStorage.getItem(NIGHT_STORAGE_KEY) === "1") {
-    applyNightVision(true);
-  }
-} catch {}
 
 recomputeAndRender();
