@@ -1370,3 +1370,188 @@ body {
     order: 7;
   }
 }
+
+/* ============================================================
+   v1.4: Night-Vision (Red Light) Mode & Moon/Planet Cues
+   ============================================================ */
+:root {
+  --moon-lit: #ece8d9;
+  --moon-dark: #151f33;
+  --moon-stroke: rgba(255, 255, 255, 0.22);
+}
+
+.sky-cue {
+  display: inline-block;
+  flex-shrink: 0;
+  vertical-align: middle;
+}
+
+.inspector-title-row {
+  align-items: center;
+}
+
+.night-toggle-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.night-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e03e3e;
+  box-shadow: 0 0 6px rgba(224, 62, 62, 0.65);
+  flex-shrink: 0;
+}
+
+.night-toggle-btn.active {
+  background: rgba(255, 77, 77, 0.16);
+  border-color: rgba(255, 77, 77, 0.55);
+  color: #ff6b6b;
+}
+
+/* Deep Crimson Night-Vision Palette (preserves dark-adapted vision) */
+html[data-theme="night"] {
+  --bg-obsidian: #080202;
+  --surface-canvas: #080202;
+  --surface-panel: #0e0303;
+  --surface-card: rgba(255, 77, 77, 0.04);
+  --surface-card-hover: rgba(255, 77, 77, 0.08);
+  --surface-card-active: rgba(255, 77, 77, 0.12);
+  --line-subtle: rgba(255, 77, 77, 0.14);
+  --line-medium: rgba(255, 77, 77, 0.28);
+  --border-hairline: rgba(255, 77, 77, 0.16);
+  --gold: #ff4d4d;
+  --text-primary: #e85d5d;
+  --text-secondary: #b84242;
+  --text-muted: #8a2e2e;
+  --moon-lit: #e04848;
+  --moon-dark: #160404;
+  --moon-stroke: rgba(255, 77, 77, 0.35);
+}
+
+html[data-theme="night"] body {
+  background: #080202;
+  color: #e85d5d;
+}
+
+html[data-theme="night"] .topbar {
+  background: rgba(14, 3, 3, 0.92);
+  border-bottom-color: rgba(255, 77, 77, 0.16);
+}
+
+html[data-theme="night"] .brand-icon,
+html[data-theme="night"] .topbar img,
+html[data-theme="night"] .planet-cue {
+  filter: sepia(1) hue-rotate(-52deg) saturate(4.5) brightness(0.75);
+}
+
+html[data-theme="night"] .tab {
+  color: #8f3232;
+}
+
+html[data-theme="night"] .tab:hover,
+html[data-theme="night"] .tab.active {
+  color: #ff6b6b;
+  border-bottom-color: #ff4d4d;
+}
+
+html[data-theme="night"] .event-row.selected {
+  border-color: rgba(255, 77, 77, 0.45);
+}
+
+html[data-theme="night"] .event-title,
+html[data-theme="night"] .inspector-title,
+html[data-theme="night"] .telemetry-value,
+html[data-theme="night"] .location-button,
+html[data-theme="night"] .action-btn {
+  color: #f06565;
+}
+
+html[data-theme="night"] .event-summary,
+html[data-theme="night"] .inspector-datetime,
+html[data-theme="night"] .inspector-notes,
+html[data-theme="night"] .row-badge,
+html[data-theme="night"] .title-badge,
+html[data-theme="night"] .bearing-pill {
+  color: #b84444;
+}
+
+html[data-theme="night"] .event-category,
+html[data-theme="night"] .telemetry-label,
+html[data-theme="night"] .tonight-hint {
+  color: #8a2e2e;
+}
+
+html[data-theme="night"] .live-dot {
+  background: #ff4d4d;
+  box-shadow: 0 0 8px rgba(255, 77, 77, 0.8);
+}
+
+html[data-theme="night"] .sky-pill,
+html[data-theme="night"] .sky-pill.good,
+html[data-theme="night"] .sky-pill.fair,
+html[data-theme="night"] .sky-pill.poor,
+html[data-theme="night"] .sky-verdict.good,
+html[data-theme="night"] .sky-verdict.fair,
+html[data-theme="night"] .sky-verdict.poor {
+  color: #d64b4b;
+}
+
+html[data-theme="night"] .sky-dot,
+html[data-theme="night"] .sky-pill.good .sky-dot,
+html[data-theme="night"] .sky-pill.fair .sky-dot,
+html[data-theme="night"] .sky-pill.poor .sky-dot {
+  background: #d64b4b;
+}
+
+html[data-theme="night"] .radar-module {
+  background: linear-gradient(180deg, rgba(255, 77, 77, 0.04) 0%, rgba(8, 2, 2, 0.7) 100%);
+  border-color: rgba(255, 77, 77, 0.18);
+}
+
+html[data-theme="night"] .radar-module.locked {
+  border-color: #ff4d4d;
+  box-shadow: 0 0 0 1px rgba(255, 77, 77, 0.35);
+}
+
+html[data-theme="night"] .compass-btn {
+  background: rgba(255, 77, 77, 0.14);
+  border-color: rgba(255, 77, 77, 0.45);
+  color: #ff6b6b;
+}
+
+html[data-theme="night"] .compass-btn.active,
+html[data-theme="night"] .compass-guidance.aligned,
+html[data-theme="night"] .action-btn.primary {
+  background: #cc2b2b;
+  color: #080202;
+  border-color: #cc2b2b;
+}
+
+html[data-theme="night"] .radar-scrubber input[type="range"] {
+  background: rgba(255, 77, 77, 0.22);
+}
+
+html[data-theme="night"] .radar-scrubber input[type="range"]::-webkit-slider-thumb {
+  background: #ff4d4d;
+  border-color: #080202;
+  box-shadow: 0 0 0 1px rgba(255, 77, 77, 0.6);
+}
+
+html[data-theme="night"] .radar-scrubber input[type="range"]::-moz-range-thumb {
+  background: #ff4d4d;
+  border-color: #080202;
+  box-shadow: 0 0 0 1px rgba(255, 77, 77, 0.6);
+}
+
+html[data-theme="night"] .mobile-sheet-bar,
+html[data-theme="night"] .inspector-column.mobile-open {
+  background: #080202;
+}

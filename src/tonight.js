@@ -360,6 +360,7 @@ export function buildTonightTargets(location, now = new Date()) {
     categoryLabel: "Tonight · Moon",
     title: `${moonName} (${moonIllumPct}%)`,
     body: "Moon",
+    moonPhaseDeg,
     isTonightTarget: true,
     isUpNow: moonUpNow,
     date: moonFocus.date,

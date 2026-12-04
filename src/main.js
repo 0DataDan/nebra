@@ -12,6 +12,7 @@ import { downloadEventIcs } from "./ics-export.js";
 import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
 import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
 import { mountSkyRadar } from "./radar-canvas.js";
+import { renderEventCue } from "./sky-icons.js";
 
 const state = {
   location: loadSavedLocation(),
@@ -31,6 +32,7 @@ const els = {
   locationCoords: document.getElementById("location-coords"),
   locationTrigger: document.getElementById("location-trigger"),
   locateMeBtn: document.getElementById("locate-me-btn"),
+  nightModeBtn: document.getElementById("night-mode-btn"),
   skyNowReadout: document.getElementById("sky-now-readout"),
   searchPanel: document.getElementById("location-search-panel"),
   searchForm: document.getElementById("city-search-form"),
@@ -47,6 +49,32 @@ const els = {
 
 let loadGeneration = 0;
 let activeRadar = null;
+
+const NIGHT_STORAGE_KEY = "nebra_night_vision";
+
+function applyNightVision(enabled) {
+  if (enabled) {
+    document.documentElement.dataset.theme = "night";
+  } else {
+    delete document.documentElement.dataset.theme;
+  }
+
+  if (els.nightModeBtn) {
+    els.nightModeBtn.setAttribute("aria-pressed", String(enabled));
+    els.nightModeBtn.classList.toggle("active", enabled);
+  }
+
+  const themeMeta = document.querySelector('meta[name="theme-color"]');
+  if (themeMeta) {
+    themeMeta.setAttribute("content", enabled ? "#080202" : "#0b111e");
+  }
+
+  try {
+    localStorage.setItem(NIGHT_STORAGE_KEY, enabled ? "1" : "0");
+  } catch {}
+
+  window.dispatchEvent(new CustomEvent("nebra-theme-change", { detail: { night: enabled } }));
+}
 
 function splitTitleBadge(title) {
   const m = title.match(/^(.+?)\s*\(([^)]+)\)$/);
@@ -196,6 +224,7 @@ function renderInspector() {
     </div>
     <p class="inspector-kicker">${event.categoryLabel}</p>
     <div class="inspector-title-row">
+      ${renderEventCue(event, 22)}
       <h2 class="inspector-title">${titleMain}</h2>
       ${titleBadge ? `<span class="title-badge mono">${titleBadge}</span>` : ""}
     </div>
@@ -269,6 +298,7 @@ function renderList() {
                 <span class="event-category">${cleanCategory}</span>
               </div>
               <div class="event-title-row">
+                ${renderEventCue(event, 16)}
                 <h3 class="event-title">${titleMain}</h3>
                 ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
               </div>
@@ -309,6 +339,7 @@ function renderList() {
               ${skyHtml}
             </div>
             <div class="event-title-row">
+              ${renderEventCue(event, 16)}
               <h3 class="event-title">${titleMain}</h3>
               ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
             </div>
@@ -425,7 +456,18 @@ els.locateMeBtn.addEventListener("click", async () => {
     state.location = loc;
     saveLocation(loc);
     els.searchPanel.hidden = true;
-    recomputeAndRender();
+    els.nightModeBtn?.addEventListener("click", () => {
+  const isNight = document.documentElement.dataset.theme === "night";
+  applyNightVision(!isNight);
+});
+
+try {
+  if (localStorage.getItem(NIGHT_STORAGE_KEY) === "1") {
+    applyNightVision(true);
+  }
+} catch {}
+
+recomputeAndRender();
   } catch {
     els.searchPanel.hidden = false;
     els.searchInput.focus();

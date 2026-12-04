@@ -2,7 +2,7 @@ import { azimuthToCardinal, sampleEventTrack } from "./astro-events.js";
 import { createCompassController, getAimGuidance } from "./compass.js";
 import { unlockLockAudio, playLockClick } from "./sound.js";
 
-const COLORS = {
+const BASE_COLORS = {
   bg: "#0d1422",
   disc: "#121b2d",
   ringOuter: "#3c547d",
@@ -16,6 +16,34 @@ const COLORS = {
   verdigris: "#4f7a6e",
   bone: "#f1f4f9",
 };
+
+const NIGHT_COLORS = {
+  bg: "#080202",
+  ringOuter: "rgba(255, 77, 77, 0.24)",
+  ringInner: "rgba(255, 77, 77, 0.11)",
+  crosshair: "rgba(255, 77, 77, 0.09)",
+  label: "#9e3b3b",
+  muted: "#9e3b3b",
+  track: "rgba(255, 77, 77, 0.34)",
+  trackBelow: "rgba(255, 77, 77, 0.14)",
+  gold: "#ff4d4d",
+  accent: "#ff4d4d",
+  bone: "#ff8585",
+  text: "#e85d5d",
+};
+
+function isNightTheme() {
+  return document.documentElement.dataset.theme === "night";
+}
+
+const COLORS = new Proxy(BASE_COLORS, {
+  get(target, prop) {
+    if (isNightTheme()) {
+      return prop in NIGHT_COLORS ? NIGHT_COLORS[prop] : "#d94545";
+    }
+    return target[prop];
+  },
+});
 
 const DEG2RAD = Math.PI / 180;
 
@@ -254,8 +282,8 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
 
     // Subtle radial dome depth
     const domeGrad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
-    domeGrad.addColorStop(0, "rgba(255, 255, 255, 0.035)");
-    domeGrad.addColorStop(1, "rgba(7, 11, 20, 0.42)");
+    domeGrad.addColorStop(0, isNightTheme() ? "rgba(255, 65, 65, 0.06)" : "rgba(255, 255, 255, 0.035)");
+    domeGrad.addColorStop(1, isNightTheme() ? "rgba(8, 2, 2, 0.65)" : "rgba(7, 11, 20, 0.42)");
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fillStyle = domeGrad;
@@ -273,7 +301,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx, cy - radius);
-      ctx.strokeStyle = "rgba(219, 185, 106, 0.55)";
+      ctx.strokeStyle = isNightTheme() ? "rgba(255, 77, 77, 0.55)" : "rgba(219, 185, 106, 0.55)";
       ctx.lineWidth = 1.25;
       ctx.stroke();
     }
@@ -472,7 +500,9 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
     onUpdate({ heading, altitude }) {
       headingOffsetDeg = heading;
       phoneAltitudeDeg = altitude;
-      draw();
+      const onThemeChange = () => draw();
+  window.addEventListener("nebra-theme-change", onThemeChange);
+  draw();
     },
     onUnavailable(reason) {
       compassActive = false;
@@ -534,6 +564,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
     },
     redraw: draw,
     destroy() {
+      window.removeEventListener("nebra-theme-change", onThemeChange);
       compass.stop();
     },
   };
