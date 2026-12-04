@@ -18,9 +18,14 @@ export function createCompassController({ onUpdate, onUnavailable }) {
   function handleOrientation(e) {
     let rawHeading = null;
 
-    // iOS Safari provides magnetic heading directly
+    // iOS Safari provides magnetic heading directly, but flips its reference axis
+    // by 180° once portrait tilt crosses beta > 135° (> 45° sky elevation)
     if (typeof e.webkitCompassHeading === "number" && !Number.isNaN(e.webkitCompassHeading)) {
-      rawHeading = normalizeAngle(e.webkitCompassHeading);
+      let heading = normalizeAngle(e.webkitCompassHeading);
+      if (typeof e.beta === "number" && !Number.isNaN(e.beta) && e.beta > 135) {
+        heading = normalizeAngle(heading + 180);
+      }
+      rawHeading = heading;
     } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
       // Android Chrome absolute orientation (alpha runs counter-clockwise)
       rawHeading = normalizeAngle(360 - e.alpha);

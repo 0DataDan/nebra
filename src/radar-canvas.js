@@ -61,8 +61,16 @@ function getLockedVisibilityLine(event, skyCondition) {
     return "LOCKED · SOLAR GLASSES REQUIRED";
   }
 
-  if (skyCondition && skyCondition.quality === "poor") {
+  if (!skyCondition) {
+    return "LOCKED · ON TARGET";
+  }
+
+  if (skyCondition.quality === "poor") {
     return `LOCKED · OBSCURED (${skyCondition.pct}% CLOUDS)`;
+  }
+
+  if (skyCondition.quality === "fair") {
+    return `LOCKED · PARTLY CLOUDY (${skyCondition.pct}%)`;
   }
 
   let cue = "VISIBLE";
