@@ -1,0 +1,493 @@
+import * as Astronomy from "astronomy-engine";
+import { azimuthToCardinal } from "./astro-events.js";
+
+const NAKED_EYE_PLANETS = [
+  { key: "Venus", body: Astronomy.Body.Venus, tagline: "Brilliant evening or morning star" },
+  { key: "Jupiter", body: Astronomy.Body.Jupiter, tagline: "Brightest giant planet; four moons visible in binoculars" },
+  { key: "Mars", body: Astronomy.Body.Mars, tagline: "Distinct steady rusty-ochre glow" },
+  { key: "Saturn", body: Astronomy.Body.Saturn, tagline: "Warm golden-white steady point; rings visible in small scopes" },
+  { key: "Mercury", body: Astronomy.Body.Mercury, tagline: "Elusive inner planet low near the twilight horizon" },
+];
+
+// Curated naked-eye landmarks (J2000 RA in hours, Dec in degrees)
+const SKY_LANDMARKS = [
+  {
+    id: "pleiades",
+    title: "The Pleiades (M45)",
+    ra: 3.79,
+    dec: 24.12,
+    mag: 1.6,
+    region: "Taurus · Open Star Cluster",
+    notes: "The unmistakable seven-star cluster embossed on the original 3,600-year-old Nebra Sky Disk. Easily spotted with the naked eye as a tight misty dipper of blue-white stars.",
+  },
+  {
+    id: "sirius",
+    title: "Sirius",
+    ra: 6.75,
+    dec: -16.72,
+    mag: -1.46,
+    region: "Canis Major · Brightest Night Star",
+    notes: "The brightest star in Earth's night sky. Often twinkles with rapid white and blue flashes when low near the horizon.",
+  },
+  {
+    id: "orion",
+    title: "Orion (Betelgeuse)",
+    ra: 5.92,
+    dec: 7.41,
+    mag: 0.5,
+    region: "Orion · Red Supergiant Shoulder",
+    notes: "Look for the iconic three-star belt with bright reddish Betelgeuse marking Orion's upper shoulder and blue-white Rigel opposite.",
+  },
+  {
+    id: "aldebaran",
+    title: "Aldebaran",
+    ra: 4.6,
+    dec: 16.51,
+    mag: 0.86,
+    region: "Taurus · Eye of the Bull",
+    notes: "An orange-red giant anchoring the V-shaped Hyades cluster, sitting just below and left of the Pleiades.",
+  },
+  {
+    id: "capella",
+    title: "Capella",
+    ra: 5.28,
+    dec: 46.0,
+    mag: 0.08,
+    region: "Auriga · Winter Hexagon",
+    notes: "One of the brightest stars in the northern sky—actually a quadruple star system shining with a crisp golden-white light.",
+  },
+  {
+    id: "polaris",
+    title: "Polaris (North Star)",
+    ra: 2.53,
+    dec: 89.26,
+    mag: 1.98,
+    region: "Ursa Minor · Celestial North",
+    notes: "Holds nearly motionless due North at an altitude equal to your latitude, serving as a reliable anchor for orienting yourself.",
+  },
+  {
+    id: "big-dipper",
+    title: "Big Dipper (Dubhe)",
+    ra: 11.06,
+    dec: 61.75,
+    mag: 1.79,
+    region: "Ursa Major · Pointer Star",
+    notes: "The outer lip of the Big Dipper's bowl. Drawing a line through Merak and Dubhe points straight to Polaris.",
+  },
+  {
+    id: "cassiopeia",
+    title: "Cassiopeia (Schedar)",
+    ra: 0.68,
+    dec: 56.54,
+    mag: 2.24,
+    region: "Cassiopeia · W-Shaped Asterism",
+    notes: "A sharp five-star W (or M) sitting across the North Star from the Big Dipper, rich with Milky Way star fields.",
+  },
+  {
+    id: "vega",
+    title: "Vega",
+    ra: 18.62,
+    dec: 38.78,
+    mag: 0.03,
+    region: "Lyra · Summer Triangle",
+    notes: "A brilliant blue-white star only 25 light-years away, anchoring the brightest corner of the Summer Triangle.",
+  },
+  {
+    id: "arcturus",
+    title: "Arcturus",
+    ra: 14.26,
+    dec: 19.18,
+    mag: -0.05,
+    region: "Boötes · Orange Giant",
+    notes: "The brightest star in the northern celestial hemisphere. Follow the curve of the Big Dipper's handle to 'arc to Arcturus'.",
+  },
+  {
+    id: "altair",
+    title: "Altair",
+    ra: 19.85,
+    dec: 8.87,
+    mag: 0.76,
+    region: "Aquila · Summer Triangle",
+    notes: "A rapidly spinning nearby star flanked closely by two fainter stars on either side, forming the Eagle's wing.",
+  },
+  {
+    id: "antares",
+    title: "Antares",
+    ra: 16.49,
+    dec: -26.43,
+    mag: 0.96,
+    region: "Scorpius · Heart of the Scorpion",
+    notes: "A massive red supergiant whose name means 'rival of Mars' for its striking reddish color low in the southern sky.",
+  },
+];
+
+// Major annual meteor showers (J2000 radiant RA in hours, Dec in degrees)
+const METEOR_SHOWERS = [
+  {
+    id: "quadrantids",
+    title: "Quadrantids Meteor Shower",
+    month: 1,
+    day: 4,
+    ra: 15.33,
+    dec: 49.0,
+    zhr: "80–120 / hr",
+    parent: "Asteroid 2003 EH1",
+    notes: "One of the strongest annual showers with a sharp, brief peak. Best viewed in the pre-dawn hours from a dark northern horizon.",
+  },
+  {
+    id: "lyrids",
+    title: "Lyrids Meteor Shower",
+    month: 4,
+    day: 22,
+    ra: 18.07,
+    dec: 34.0,
+    zhr: "15–20 / hr",
+    parent: "Comet C/1861 G1 Thatcher",
+    notes: "A reliable spring shower known for fast, bright meteors and occasional luminous dust trails.",
+  },
+  {
+    id: "eta-aquariids",
+    title: "Eta Aquariids Meteor Shower",
+    month: 5,
+    day: 6,
+    ra: 22.53,
+    dec: -1.0,
+    zhr: "30–50 / hr",
+    parent: "Comet 1P/Halley",
+    notes: "Debris from Halley's Comet producing swift Earth-grazing meteors before dawn. Strongest from southern and mid-northern latitudes.",
+  },
+  {
+    id: "perseids",
+    title: "Perseids Meteor Shower",
+    month: 8,
+    day: 13,
+    ra: 3.2,
+    dec: 58.0,
+    zhr: "60–100 / hr",
+    parent: "Comet 109P/Swift-Tuttle",
+    notes: "The premier summer meteor shower—warm nights, high rates, and frequent bright fireballs radiating from Perseus in the northeast.",
+  },
+  {
+    id: "orionids",
+    title: "Orionids Meteor Shower",
+    month: 10,
+    day: 21,
+    ra: 6.33,
+    dec: 16.0,
+    zhr: "15–20 / hr",
+    parent: "Comet 1P/Halley",
+    notes: "A second annual pass through Halley's Comet debris stream, producing very fast meteors after midnight.",
+  },
+  {
+    id: "leonids",
+    title: "Leonids Meteor Shower",
+    month: 11,
+    day: 17,
+    ra: 10.13,
+    dec: 22.0,
+    zhr: "10–15 / hr",
+    parent: "Comet 55P/Tempel-Tuttle",
+    notes: "Among the fastest meteors of the year (71 km/s), best observed after midnight as Leo climbs in the east.",
+  },
+  {
+    id: "geminids",
+    title: "Geminids Meteor Shower",
+    month: 12,
+    day: 14,
+    ra: 7.47,
+    dec: 33.0,
+    zhr: "100–120 / hr",
+    parent: "Asteroid 3200 Phaethon",
+    notes: "The richest and most dependable meteor shower of the year. Bright, moderately slow meteors appear as early as 9–10 PM and peak around 2 AM.",
+  },
+  {
+    id: "ursids",
+    title: "Ursids Meteor Shower",
+    month: 12,
+    day: 22,
+    ra: 14.47,
+    dec: 76.0,
+    zhr: "5–10 / hr",
+    parent: "Comet 8P/Tuttle",
+    notes: "A quiet solstice-week shower radiating near the Little Dipper's bowl, staying above the horizon all night across northern latitudes.",
+  },
+];
+
+function getBodyHorizon(body, date, observer) {
+  const equ = Astronomy.Equator(body, date, observer, true, true);
+  const hor = Astronomy.Horizon(date, observer, equ.ra, equ.dec, "normal");
+  return {
+    azimuth: hor.azimuth,
+    altitude: hor.altitude,
+    cardinal: azimuthToCardinal(hor.azimuth),
+  };
+}
+
+function getFixedHorizon(ra, dec, date, observer) {
+  const hor = Astronomy.Horizon(date, observer, ra, dec, "normal");
+  return {
+    azimuth: hor.azimuth,
+    altitude: hor.altitude,
+    cardinal: azimuthToCardinal(hor.azimuth),
+  };
+}
+
+function moonPhaseName(angleDeg) {
+  const a = ((angleDeg % 360) + 360) % 360;
+  if (a < 15 || a >= 345) return "New Moon";
+  if (a < 75) return "Waxing Crescent";
+  if (a < 105) return "First Quarter";
+  if (a < 165) return "Waxing Gibbous";
+  if (a < 195) return "Full Moon";
+  if (a < 255) return "Waning Gibbous";
+  if (a < 285) return "Last Quarter";
+  return "Waning Crescent";
+}
+
+function getDarkSkyWindow(now, observer) {
+  const sunNow = getBodyHorizon(Astronomy.Body.Sun, now, observer);
+  const isDarkNow = sunNow.altitude < -6;
+
+  if (isDarkNow) {
+    const nextSunrise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, now, 1.5);
+    const end = nextSunrise
+      ? new Date(Math.min(nextSunrise.date.getTime(), now.getTime() + 14 * 3600000))
+      : new Date(now.getTime() + 10 * 3600000);
+    return { isDarkNow: true, start: now, end };
+  }
+
+  const nextSunset = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, now, 1.5);
+  const start = nextSunset
+    ? new Date(nextSunset.date.getTime() + 30 * 60000)
+    : new Date(now.getTime() + 4 * 3600000);
+  const nextSunrise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, start, 1.5);
+  const end = nextSunrise
+    ? new Date(Math.min(nextSunrise.date.getTime(), start.getTime() + 14 * 3600000))
+    : new Date(start.getTime() + 10 * 3600000);
+
+  return { isDarkNow: false, start, end };
+}
+
+function formatTimeShort(date) {
+  return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+}
+
+function sampleWindowStats(evalFn, window, now) {
+  const stepMs = 20 * 60000;
+  const nowHor = evalFn(now);
+  let peak = { date: window.start, ...evalFn(window.start) };
+  let firstVisible = null;
+  let lastVisible = null;
+
+  for (let t = window.start.getTime(); t <= window.end.getTime(); t += stepMs) {
+    const d = new Date(t);
+    const h = evalFn(d);
+    if (h.altitude > peak.altitude) {
+      peak = { date: d, ...h };
+    }
+    if (h.altitude >= 10) {
+      if (!firstVisible) firstVisible = { date: d, ...h };
+      lastVisible = { date: d, ...h };
+    }
+  }
+
+  return { nowHor, peak, firstVisible, lastVisible };
+}
+
+export function buildMeteorShowers(location, now = new Date()) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const year = now.getFullYear();
+
+  return METEOR_SHOWERS.map((shower) => {
+    // Local 2:00 AM on peak date
+    let peakDate = new Date(year, shower.month - 1, shower.day, 2, 0, 0, 0);
+    if (peakDate.getTime() < now.getTime() - 36 * 3600000) {
+      peakDate = new Date(year + 1, shower.month - 1, shower.day, 2, 0, 0, 0);
+    }
+
+    const hor = getFixedHorizon(shower.ra, shower.dec, peakDate, observer);
+    const moonIllum = Astronomy.Illumination(Astronomy.Body.Moon, peakDate);
+    const moonPct = Math.round((moonIllum.phase_fraction || 0) * 100);
+    const moonImpact =
+      moonPct <= 30 ? "Favorable dark skies" : moonPct <= 65 ? "Moderate moonlight" : "Bright moonlight glare";
+
+    return {
+      id: `shower-${shower.id}-${peakDate.getFullYear()}`,
+      category: "shower",
+      categoryLabel: "Meteor Shower",
+      title: shower.title,
+      date: peakDate,
+      ra: shower.ra,
+      dec: shower.dec,
+      azimuth: hor.azimuth,
+      altitude: hor.altitude,
+      cardinal: hor.cardinal,
+      summary: `Up to ${shower.zhr} · Radiant ${Math.round(hor.altitude)}° ${hor.cardinal} at 2 AM · ${moonPct}% Moon.`,
+      notes: `${shower.notes} On peak night the Moon is ${moonPct}% illuminated (${moonImpact.toLowerCase()}). Use the Sky Radar to locate the radiant, then scan a wide patch of dark sky away from it.`,
+      metrics: [
+        { label: "Peak Rate (ZHR)", value: shower.zhr },
+        { label: "Radiant (2 AM)", value: `${Math.round(hor.azimuth)}° ${hor.cardinal}` },
+        { label: "Radiant Alt", value: `${hor.altitude.toFixed(1)}°` },
+        { label: "Moon Glare", value: `${moonPct}% (${moonImpact.split(" ")[0]})` },
+      ],
+    };
+  }).sort((a, b) => a.date - b.date);
+}
+
+export function buildTonightTargets(location, now = new Date()) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const window = getDarkSkyWindow(now, observer);
+  const targets = [];
+
+  // 1. Tonight's Moon (always included so users can locate the Moon right now)
+  const moonStats = sampleWindowStats(
+    (d) => getBodyHorizon(Astronomy.Body.Moon, d, observer),
+    window,
+    now
+  );
+  const moonPhaseDeg = Astronomy.MoonPhase(now);
+  const moonName = moonPhaseName(moonPhaseDeg);
+  const moonIllumPct = Math.round(
+    (Astronomy.Illumination(Astronomy.Body.Moon, now).phase_fraction || 0) * 100
+  );
+  const moonUpNow = moonStats.nowHor.altitude >= 2;
+  const moonFocus = moonUpNow ? { date: now, ...moonStats.nowHor } : moonStats.peak;
+
+  targets.push({
+    id: "tonight-moon",
+    category: "tonight",
+    subCategory: "moon",
+    categoryLabel: "Tonight · Moon",
+    title: `${moonName} (${moonIllumPct}%)`,
+    body: "Moon",
+    isTonightTarget: true,
+    isUpNow: moonUpNow,
+    date: moonFocus.date,
+    azimuth: moonFocus.azimuth,
+    altitude: moonFocus.altitude,
+    cardinal: moonFocus.cardinal,
+    statusBadge: moonUpNow
+      ? `UP NOW · ${Math.round(moonStats.nowHor.altitude)}° ${moonStats.nowHor.cardinal}`
+      : moonStats.firstVisible
+        ? `RISES ${formatTimeShort(moonStats.firstVisible.date)}`
+        : "LOW / NEAR SUN",
+    timeHint: moonUpNow
+      ? `Peaks ${Math.round(moonStats.peak.altitude)}° at ${formatTimeShort(moonStats.peak.date)}`
+      : moonStats.peak.altitude > 0
+        ? `Peaks ${Math.round(moonStats.peak.altitude)}° ${moonStats.peak.cardinal}`
+        : "Below horizon tonight",
+    summary: moonUpNow
+      ? `Currently ${Math.round(moonStats.nowHor.altitude)}° above your ${moonStats.nowHor.cardinal} horizon (${Math.round(moonStats.nowHor.azimuth)}°).`
+      : moonStats.firstVisible
+        ? `Visible from ${formatTimeShort(moonStats.firstVisible.date)} to ${formatTimeShort(moonStats.lastVisible.date)} tonight.`
+        : `Near New Moon phase—too close to the Sun for easy night viewing.`,
+    notes: `Live lunar tracker for your coordinates. Scrub the Sky Radar to trace the Moon's path across tonight's sky, or engage Live Compass on mobile to aim directly at it.`,
+    metrics: [
+      { label: "Phase", value: moonName },
+      { label: "Illumination", value: `${moonIllumPct}%` },
+      { label: moonUpNow ? "Now Bearing" : "Peak Bearing", value: `${Math.round(moonFocus.azimuth)}° ${moonFocus.cardinal}` },
+      { label: moonUpNow ? "Now Altitude" : "Peak Altitude", value: `${moonFocus.altitude.toFixed(1)}°` },
+    ],
+    sortPriority: moonUpNow ? 10 : 35,
+  });
+
+  // 2. Visible Naked-Eye Planets Tonight
+  for (const planet of NAKED_EYE_PLANETS) {
+    const stats = sampleWindowStats(
+      (d) => getBodyHorizon(planet.body, d, observer),
+      window,
+      now
+    );
+
+    // Filter out planets buried in the Sun's glare or too low to spot
+    if (stats.peak.altitude < 10) continue;
+
+    const illum = Astronomy.Illumination(planet.body, stats.peak.date);
+    const magStr = `${illum.mag >= 0 ? "+" : ""}${illum.mag.toFixed(1)}`;
+    const isUpNow = window.isDarkNow && stats.nowHor.altitude >= 8;
+    const focus = isUpNow ? { date: now, ...stats.nowHor } : stats.peak;
+
+    targets.push({
+      id: `tonight-planet-${planet.key.toLowerCase()}`,
+      category: "tonight",
+      subCategory: "planet",
+      categoryLabel: "Tonight · Planet",
+      title: `${planet.key} (Mag ${magStr})`,
+      body: planet.key,
+      isTonightTarget: true,
+      isUpNow,
+      date: focus.date,
+      azimuth: focus.azimuth,
+      altitude: focus.altitude,
+      cardinal: focus.cardinal,
+      statusBadge: isUpNow
+        ? `UP NOW · ${Math.round(stats.nowHor.altitude)}° ${stats.nowHor.cardinal}`
+        : stats.firstVisible
+          ? `BEST ${formatTimeShort(stats.peak.date)}`
+          : `PEAKS ${formatTimeShort(stats.peak.date)}`,
+      timeHint: stats.firstVisible
+        ? `Window ${formatTimeShort(stats.firstVisible.date)} – ${formatTimeShort(stats.lastVisible.date)}`
+        : `Peak ${Math.round(stats.peak.altitude)}° ${stats.peak.cardinal}`,
+      summary: isUpNow
+        ? `Visible now at ${Math.round(stats.nowHor.altitude)}° ${stats.nowHor.cardinal} · ${planet.tagline}.`
+        : `Reaches ${Math.round(stats.peak.altitude)}° ${stats.peak.cardinal} around ${formatTimeShort(stats.peak.date)} · ${planet.tagline}.`,
+      notes: `${planet.key} shines at visual magnitude ${magStr} tonight (lower numbers are brighter). Unlike stars, planets shine with a steady, non-twinkling light.`,
+      metrics: [
+        { label: "Brightness", value: `Mag ${magStr}` },
+        { label: isUpNow ? "Now Bearing" : "Peak Bearing", value: `${Math.round(focus.azimuth)}° ${focus.cardinal}` },
+        { label: isUpNow ? "Now Altitude" : "Peak Altitude", value: `${focus.altitude.toFixed(1)}°` },
+        { label: "Peak Tonight", value: `${Math.round(stats.peak.altitude)}° at ${formatTimeShort(stats.peak.date)}` },
+      ],
+      sortPriority: isUpNow ? 15 + illum.mag : 40 + illum.mag,
+    });
+  }
+
+  // 3. Curated Iconic Stars & Constellations Above Your Horizon Tonight
+  for (const star of SKY_LANDMARKS) {
+    const stats = sampleWindowStats(
+      (d) => getFixedHorizon(star.ra, star.dec, d, observer),
+      window,
+      now
+    );
+
+    if (stats.peak.altitude < 18) continue;
+
+    const isUpNow = window.isDarkNow && stats.nowHor.altitude >= 12;
+    const focus = isUpNow ? { date: now, ...stats.nowHor } : stats.peak;
+    const magStr = `${star.mag >= 0 ? "+" : ""}${star.mag.toFixed(1)}`;
+
+    targets.push({
+      id: `tonight-star-${star.id}`,
+      category: "tonight",
+      subCategory: "star",
+      categoryLabel: "Tonight · Sky Landmark",
+      title: star.title,
+      ra: star.ra,
+      dec: star.dec,
+      isTonightTarget: true,
+      isUpNow,
+      date: focus.date,
+      azimuth: focus.azimuth,
+      altitude: focus.altitude,
+      cardinal: focus.cardinal,
+      statusBadge: isUpNow
+        ? `UP NOW · ${Math.round(stats.nowHor.altitude)}° ${stats.nowHor.cardinal}`
+        : `PEAKS ${formatTimeShort(stats.peak.date)}`,
+      timeHint: `${Math.round(stats.peak.altitude)}° max · ${star.region.split(" · ")[0]}`,
+      summary: isUpNow
+        ? `${star.region} · Currently ${Math.round(stats.nowHor.altitude)}° in the ${stats.nowHor.cardinal}.`
+        : `${star.region} · Climbs to ${Math.round(stats.peak.altitude)}° ${stats.peak.cardinal} tonight.`,
+      notes: star.notes,
+      metrics: [
+        { label: "Region", value: star.region.split(" · ")[0] },
+        { label: "Brightness", value: `Mag ${magStr}` },
+        { label: isUpNow ? "Now Bearing" : "Peak Bearing", value: `${Math.round(focus.azimuth)}° ${focus.cardinal}` },
+        { label: isUpNow ? "Now Altitude" : "Peak Altitude", value: `${focus.altitude.toFixed(1)}°` },
+      ],
+      // Keep Pleiades prominent when visible tonight
+      sortPriority: (isUpNow ? 50 : 80) + (star.id === "pleiades" ? -12 : star.mag),
+    });
+  }
+
+  return targets.sort((a, b) => a.sortPriority - b.sortPriority);
+}

@@ -653,3 +653,35 @@ body {
   color: var(--gold);
   background: rgba(199, 173, 105, 0.08);
 }
+
+/* v1.1: Tonight tab & scrollable filter bar on mobile */
+.filter-tabs {
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.filter-tabs::-webkit-scrollbar {
+  display: none;
+}
+
+.tab {
+  white-space: nowrap;
+}
+
+.tonight-status {
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  color: var(--gold);
+  letter-spacing: 0.04em;
+}
+
+.tonight-status.later {
+  color: var(--text-primary);
+}
+
+.tonight-hint {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  color: var(--text-muted);
+  margin-top: 0.15rem;
+}

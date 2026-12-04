@@ -7,6 +7,7 @@ import {
   searchCities,
 } from "./location.js";
 import { buildUpcomingEvents } from "./astro-events.js";
+import { buildTonightTargets, buildMeteorShowers } from "./tonight.js";
 import { downloadEventIcs } from "./ics-export.js";
 import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
 import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
@@ -14,8 +15,10 @@ import { mountSkyRadar } from "./radar-canvas.js";
 
 const state = {
   location: loadSavedLocation(),
-  filter: "all",
+  filter: "tonight",
+  tonightTargets: [],
   astroEvents: [],
+  showerEvents: [],
   issEvents: [],
   weather: null,
   issStatus: "",
@@ -53,14 +56,35 @@ function formatCountdown(targetDate, now = new Date()) {
   return `In ${totalHours}h ${mins}m`;
 }
 
-function getAllEvents() {
-  return [...state.astroEvents, ...state.issEvents].sort((a, b) => a.date - b.date);
+function getAllCalendarEvents() {
+  return [...state.astroEvents, ...state.showerEvents, ...state.issEvents].sort(
+    (a, b) => a.date - b.date
+  );
+}
+
+function getTonightFeed(now = new Date()) {
+  const horizonMs = 16 * 3600000;
+  const tonightIss = state.issEvents.filter(
+    (e) => e.date.getTime() >= now.getTime() - 10 * 60000 && e.date.getTime() <= now.getTime() + horizonMs
+  );
+  const activeShowers = state.showerEvents.filter(
+    (e) => Math.abs(e.date.getTime() - now.getTime()) <= 36 * 3600000
+  );
+  return [...tonightIss, ...activeShowers, ...state.tonightTargets];
 }
 
 function getFilteredEvents() {
-  const all = getAllEvents();
-  if (state.filter === "all") return all;
-  return all.filter((e) => e.category === state.filter);
+  if (state.filter === "tonight") return getTonightFeed();
+  const calendar = getAllCalendarEvents();
+  if (state.filter === "upcoming") return calendar;
+  return calendar.filter((e) => e.category === state.filter);
+}
+
+function findEventById(id) {
+  return (
+    state.tonightTargets.find((e) => e.id === id) ||
+    getAllCalendarEvents().find((e) => e.id === id)
+  );
 }
 
 function renderLocationHeader() {
@@ -83,6 +107,7 @@ function renderInspector() {
     activeRadar.destroy();
     activeRadar = null;
   }
+
   const visible = getFilteredEvents();
   const event = visible.find((e) => e.id === state.selectedId) || visible[0];
 
@@ -97,15 +122,17 @@ function renderInspector() {
 
   state.selectedId = event.id;
 
-  const fullDateStr = event.date.toLocaleString([], {
-    weekday: "long",
-    month: "long",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-    timeZoneName: "short",
-  });
+  const fullDateStr = event.isTonightTarget
+    ? `${event.statusBadge} · ${event.timeHint}`
+    : event.date.toLocaleString([], {
+        weekday: "long",
+        month: "long",
+        day: "numeric",
+        year: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZoneName: "short",
+      });
 
   const skyMatch = matchWeatherForDate(state.weather, event.date);
   const metrics = [...event.metrics];
@@ -126,6 +153,12 @@ function renderInspector() {
     )
     .join("");
 
+  const icsButtonHtml = event.isTonightTarget
+    ? ""
+    : `<button id="inspector-ics-btn" class="action-btn primary" type="button">
+         Add to Calendar (.ics)
+       </button>`;
+
   els.inspector.innerHTML = `
     <p class="inspector-kicker">${event.categoryLabel}</p>
     <h2 class="inspector-title">${event.title}</h2>
@@ -137,9 +170,7 @@ function renderInspector() {
 
     <p class="inspector-notes">${event.notes}</p>
 
-    <button id="inspector-ics-btn" class="action-btn primary" type="button">
-      Add to Calendar (.ics)
-    </button>
+    ${icsButtonHtml}
   `;
 
   const radarMount = document.getElementById("sky-radar-mount");
@@ -173,6 +204,34 @@ function renderList() {
 
   els.eventList.innerHTML = visible
     .map((event) => {
+      const selectedClass = event.id === state.selectedId ? "selected" : "";
+      const sky = matchWeatherForDate(state.weather, event.date);
+      const skyHtml = sky
+        ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}% clouds</span>`
+        : "";
+
+      if (event.isTonightTarget) {
+        return `
+          <article class="event-row ${selectedClass}" data-id="${event.id}" role="listitem">
+            <div class="event-date-col">
+              <span class="tonight-status ${event.isUpNow ? "" : "later"}">${event.statusBadge}</span>
+              <span class="tonight-hint">${event.timeHint}</span>
+            </div>
+            <div>
+              <div class="event-meta-line">
+                <span class="event-category">${event.categoryLabel}</span>
+                ${skyHtml}
+              </div>
+              <h3 class="event-title">${event.title}</h3>
+              <p class="event-summary">${event.summary}</p>
+            </div>
+            <div class="event-actions">
+              <span class="mono muted" style="font-size:0.72rem;">${Math.round(event.azimuth)}° ${event.cardinal}</span>
+            </div>
+          </article>
+        `;
+      }
+
       const dayStr = event.date.toLocaleDateString([], {
         month: "short",
         day: "numeric",
@@ -182,11 +241,6 @@ function renderList() {
         hour: "numeric",
         minute: "2-digit",
       });
-      const selectedClass = event.id === state.selectedId ? "selected" : "";
-      const sky = matchWeatherForDate(state.weather, event.date);
-      const skyHtml = sky
-        ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}% clouds</span>`
-        : "";
 
       return `
         <article class="event-row ${selectedClass}" data-id="${event.id}" role="listitem">
@@ -225,7 +279,7 @@ function renderList() {
   els.eventList.querySelectorAll(".ics-btn").forEach((btn) => {
     btn.addEventListener("click", (e) => {
       e.stopPropagation();
-      const target = getAllEvents().find((ev) => ev.id === btn.dataset.id);
+      const target = findEventById(btn.dataset.id);
       if (target) downloadEventIcs(target, state.location);
     });
   });
@@ -236,7 +290,6 @@ async function loadLiveFeeds(gen) {
   state.issStatus = "SYNCING ISS...";
   renderLocationHeader();
 
-  // Weather + ISS load independently so neither blocks the other
   fetchSkyConditions(loc)
     .then((weatherData) => {
       if (gen !== loadGeneration) return;
@@ -272,9 +325,12 @@ async function loadLiveFeeds(gen) {
 
 function recomputeAndRender() {
   const gen = ++loadGeneration;
+  const now = new Date();
   state.weather = null;
   state.issEvents = [];
-  state.astroEvents = buildUpcomingEvents(state.location);
+  state.tonightTargets = buildTonightTargets(state.location, now);
+  state.astroEvents = buildUpcomingEvents(state.location, now);
+  state.showerEvents = buildMeteorShowers(state.location, now);
 
   renderLocationHeader();
   renderList();

@@ -1,4 +1,4 @@
-import { azimuthToCardinal, sampleBodyTrack } from "./astro-events.js";
+import { azimuthToCardinal, sampleEventTrack } from "./astro-events.js";
 import { createCompassController, getAimGuidance } from "./compass.js";
 
 const COLORS = {
@@ -58,9 +58,8 @@ function formatShortTime(date) {
 
 export function mountSkyRadar(container, event, location) {
   const isIss = event.category === "iss" && Array.isArray(event.track) && event.track.length > 0;
-  const track = isIss
-    ? event.track
-    : sampleBodyTrack(event.body || "Moon", event.date, location, 6, 15);
+  const isTonight = Boolean(event.isTonightTarget);
+  const track = sampleEventTrack(event, location, 6, 15);
 
   const peakIndex = isIss ? findPeakIndex(track, null) : findPeakIndex(track, event.date);
   let activeIndex = peakIndex;
@@ -101,7 +100,7 @@ export function mountSkyRadar(container, event, location) {
           <span class="mono muted">${isIss ? "PASS TIMELINE" : "LOCAL SKY ARC (±6H)"}</span>
           <div class="radar-controls">
             <button type="button" class="scrubber-reset mono" id="radar-compass-btn">Live Compass</button>
-            <button type="button" class="scrubber-reset mono" id="radar-peak-btn">Peak</button>
+            <button type="button" class="scrubber-reset mono" id="radar-peak-btn">${isTonight && event.isUpNow ? "Now" : "Peak"}</button>
           </div>
         </div>
         <input
@@ -364,7 +363,7 @@ export function mountSkyRadar(container, event, location) {
       statusEl.className = "mono radar-status above";
       updateGuidanceBar(current);
     } else if (isAbove) {
-      statusEl.textContent = activeIndex === peakIndex ? "PEAK · ABOVE HORIZON" : "ABOVE HORIZON";
+      statusEl.textContent = activeIndex === peakIndex ? (isTonight && event.isUpNow ? "LIVE · ABOVE HORIZON" : "PEAK · ABOVE HORIZON") : "ABOVE HORIZON";
       statusEl.className = "mono radar-status above";
     } else {
       statusEl.textContent = "BELOW HORIZON";

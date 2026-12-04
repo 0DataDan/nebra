@@ -266,3 +266,53 @@ export function sampleBodyTrack(bodyName, centerDate, location, halfWindowHours 
   }
   return track;
 }
+
+const BODY_MAP = {
+  Sun: Astronomy.Body.Sun,
+  Moon: Astronomy.Body.Moon,
+  Mercury: Astronomy.Body.Mercury,
+  Venus: Astronomy.Body.Venus,
+  Mars: Astronomy.Body.Mars,
+  Jupiter: Astronomy.Body.Jupiter,
+  Saturn: Astronomy.Body.Saturn,
+};
+
+export function sampleEventTrack(event, location, halfWindowHours = 6, stepMinutes = 15) {
+  if (event.category === "iss" && Array.isArray(event.track) && event.track.length > 0) {
+    return event.track;
+  }
+
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const centerMs = event.date.getTime();
+  const startMs = centerMs - halfWindowHours * 3600000;
+  const endMs = centerMs + halfWindowHours * 3600000;
+  const stepMs = stepMinutes * 60000;
+  const track = [];
+
+  if (typeof event.ra === "number" && typeof event.dec === "number") {
+    for (let t = startMs; t <= endMs; t += stepMs) {
+      const date = new Date(t);
+      const hor = Astronomy.Horizon(date, observer, event.ra, event.dec, "normal");
+      track.push({
+        date,
+        azimuth: hor.azimuth,
+        altitude: hor.altitude,
+        cardinal: azimuthToCardinal(hor.azimuth),
+      });
+    }
+    return track;
+  }
+
+  const body = BODY_MAP[event.body] || Astronomy.Body.Moon;
+  for (let t = startMs; t <= endMs; t += stepMs) {
+    const date = new Date(t);
+    const hor = getHorizontalCoords(body, date, observer);
+    track.push({
+      date,
+      azimuth: hor.azimuth,
+      altitude: hor.altitude,
+      cardinal: hor.cardinal,
+    });
+  }
+  return track;
+}
