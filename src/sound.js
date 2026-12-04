@@ -1,5 +1,28 @@
+const MUTE_STORAGE_KEY = "nebra_sonar_muted";
+
 let audioCtx = null;
 let lastClickMs = 0;
+let muted = false;
+
+try {
+  muted = localStorage.getItem(MUTE_STORAGE_KEY) === "1";
+} catch {}
+
+export function isLockAudioMuted() {
+  return muted;
+}
+
+export function setLockAudioMuted(nextMuted) {
+  muted = Boolean(nextMuted);
+  try {
+    localStorage.setItem(MUTE_STORAGE_KEY, muted ? "1" : "0");
+  } catch {}
+  return muted;
+}
+
+export function toggleLockAudioMuted() {
+  return setLockAudioMuted(!muted);
+}
 
 function getAudioContext() {
   const Ctx = window.AudioContext || window.webkitAudioContext;
@@ -20,7 +43,6 @@ export function unlockLockAudio() {
 }
 
 function scheduleSonarPing(ctx, startTime, freqHz, peakGain, decaySec) {
-  // Fundamental resonant sine
   const osc = ctx.createOscillator();
   const gain = ctx.createGain();
   osc.type = "sine";
@@ -36,7 +58,6 @@ function scheduleSonarPing(ctx, startTime, freqHz, peakGain, decaySec) {
   osc.start(startTime);
   osc.stop(startTime + decaySec + 0.02);
 
-  // Subtle octave overtone for a glassy sonar sheen (decays faster)
   const overtone = ctx.createOscillator();
   const overtoneGain = ctx.createGain();
   overtone.type = "sine";
@@ -54,6 +75,8 @@ function scheduleSonarPing(ctx, startTime, freqHz, peakGain, decaySec) {
 
 // Deep mechanical detent click paired with a resonant submarine-style sonar ping
 export function playLockClick() {
+  if (muted) return;
+
   const nowMs = performance.now();
   if (nowMs - lastClickMs < 950) return;
   lastClickMs = nowMs;
@@ -79,7 +102,7 @@ export function playLockClick() {
   osc.start(t0);
   osc.stop(t0 + 0.07);
 
-  // 2. Short 12ms mechanical click transient
+  // 2. Short mechanical click transient
   const bufferSize = Math.floor(ctx.sampleRate * 0.014);
   const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
   const data = noiseBuffer.getChannelData(0);
@@ -105,7 +128,7 @@ export function playLockClick() {
   noise.start(t0);
   noise.stop(t0 + 0.015);
 
-  // 3. Higher-pitched resonant sonar ping (784 Hz / G5) with extended tail & echo
+  // 3. Resonant sonar ping (784 Hz / G5) with extended tail & echo
   scheduleSonarPing(ctx, t0 + 0.032, 784, 0.11, 0.68);
   scheduleSonarPing(ctx, t0 + 0.26, 784, 0.026, 0.55);
 }

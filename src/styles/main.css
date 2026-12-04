@@ -1873,3 +1873,36 @@ body {
   font-size: 0.8rem;
   flex-shrink: 0;
 }
+
+/* v1.7: Sonar Mute button & PWA standalone safe-area insets */
+.mute-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 34px;
+  padding: 0 0.5rem;
+  color: #cbd5e1;
+}
+
+.mute-btn.is-muted {
+  color: #64748b;
+  border-color: var(--line-subtle);
+  background: transparent;
+}
+
+@media (max-width: 900px) {
+  .mute-btn {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+  }
+
+  .topbar {
+    padding-top: calc(0.6rem + env(safe-area-inset-top));
+  }
+
+  .inspector-column.mobile-open {
+    padding-top: env(safe-area-inset-top);
+    padding-bottom: calc(2.25rem + env(safe-area-inset-bottom));
+  }
+}

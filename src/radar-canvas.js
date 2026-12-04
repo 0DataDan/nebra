@@ -1,7 +1,10 @@
 import { azimuthToCardinal, sampleEventTrack } from "./astro-events.js";
 import { altitudeLabel, getSkyContextBodies } from "./tonight.js";
 import { createCompassController, getAimGuidance } from "./compass.js";
-import { unlockLockAudio, playLockClick } from "./sound.js";
+import { unlockLockAudio, playLockClick, isLockAudioMuted, toggleLockAudioMuted } from "./sound.js";
+
+const SOUND_ON_ICON = `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8v4h3.5L11 16V4L6.5 8H3z"/><path d="M14.2 7.2a4 4 0 0 1 0 5.6"/><path d="M16.6 4.8a7.4 7.4 0 0 1 0 10.4"/></svg>`;
+const SOUND_OFF_ICON = `<svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8v4h3.5L11 16V4L6.5 8H3z"/><path d="M14 8l4 4M18 8l-4 4"/></svg>`;
 
 const DEG2RAD = Math.PI / 180;
 
@@ -120,6 +123,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
         <div class="scrubber-header">
           <span class="mono muted">${isIss ? "PASS TRAJECTORY" : "LOCAL SKY ARC (±6H)"}</span>
           <div class="scrubber-controls">
+            <button type="button" class="scrubber-reset mute-btn" id="radar-mute-btn" aria-label="Toggle lock-on sonar sound" aria-pressed="false" title="Toggle lock-on sonar sound"></button>
             <button type="button" class="scrubber-reset compass-btn mono" id="radar-compass-btn" title="Use your phone compass to aim at this target">Live Compass</button>
             <button type="button" class="scrubber-reset mono" id="radar-peak-btn">${isTonight && event.isUpNow ? "Now" : "Peak"}</button>
           </div>
@@ -151,8 +155,20 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
   const altEl = container.querySelector("#radar-alt");
   const timeEl = container.querySelector("#radar-time");
   const sliderEl = container.querySelector("#radar-slider");
+  const muteBtn = container.querySelector("#radar-mute-btn");
   const peakBtn = container.querySelector("#radar-peak-btn");
   const compassBtn = container.querySelector("#radar-compass-btn");
+
+  function syncMuteButton() {
+    if (!muteBtn) return;
+    const isMuted = isLockAudioMuted();
+    muteBtn.innerHTML = isMuted ? SOUND_OFF_ICON : SOUND_ON_ICON;
+    muteBtn.classList.toggle("is-muted", isMuted);
+    muteBtn.setAttribute("aria-pressed", String(isMuted));
+    muteBtn.setAttribute("title", isMuted ? "Sonar sound muted (tap to unmute)" : "Sonar sound on (tap to mute)");
+    muteBtn.setAttribute("aria-label", isMuted ? "Unmute sonar sound" : "Mute sonar sound");
+  }
+  syncMuteButton();
   const guidanceEl = container.querySelector("#radar-guidance");
   const hintEl = container.querySelector("#radar-hint");
 
@@ -508,6 +524,12 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
   sliderEl.addEventListener("input", () => {
     activeIndex = Number(sliderEl.value);
     draw();
+  });
+
+  muteBtn?.addEventListener("click", () => {
+    const nowMuted = toggleLockAudioMuted();
+    if (!nowMuted) unlockLockAudio();
+    syncMuteButton();
   });
 
   peakBtn.addEventListener("click", () => {
