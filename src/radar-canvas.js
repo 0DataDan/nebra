@@ -177,7 +177,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
     if (isAlignedNow && !wasAligned) {
       playLockClick();
       if (typeof navigator.vibrate === "function") {
-        navigator.vibrate(35);
+        navigator.vibrate([25, 50, 25]);
       }
     }
     wasAligned = isAlignedNow;
