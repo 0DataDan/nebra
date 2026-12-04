@@ -1906,3 +1906,127 @@ body {
     padding-bottom: calc(2.25rem + env(safe-area-inset-bottom));
   }
 }
+
+/* v1.8: Dedicated Sky Map Tab */
+.skymap-view {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+}
+
+.skymap-card {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028) 0%, rgba(11, 17, 30, 0.5) 100%);
+  border: 1px solid var(--line-subtle);
+  border-radius: var(--radius-lg);
+  padding: 1.05rem 1.1rem 1.15rem;
+}
+
+.skymap-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 0.6rem;
+}
+
+.skymap-kicker {
+  display: block;
+  font-size: 0.64rem;
+  letter-spacing: 0.1em;
+}
+
+.skymap-time-readout {
+  margin: 0.2rem 0 0;
+  font-size: 0.88rem;
+  color: #f1f5f9;
+}
+
+.skymap-count {
+  font-size: 0.68rem;
+  letter-spacing: 0.08em;
+  color: var(--gold);
+  background: rgba(219, 185, 106, 0.12);
+  border: 1px solid rgba(219, 185, 106, 0.3);
+  padding: 0.2rem 0.55rem;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.skymap-canvas-wrap {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  width: 100%;
+  margin: 0.35rem 0 0.85rem;
+}
+
+.skymap-canvas {
+  display: block;
+  touch-action: manipulation;
+}
+
+.skymap-note {
+  margin: 0.75rem 0 0;
+  font-size: 0.78rem;
+  color: #8b9bb4;
+  text-align: center;
+}
+
+.skymap-chips-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.skymap-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.42rem;
+}
+
+.skymap-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.42rem;
+  padding: 0.42rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-subtle);
+  background: var(--surface-card);
+  color: #e2e8f0;
+  font-size: 0.8rem;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.skymap-chip:hover {
+  background: var(--surface-card-hover);
+  border-color: var(--line-medium);
+}
+
+.skymap-chip.selected {
+  background: var(--surface-card-active);
+  border-color: rgba(219, 185, 106, 0.48);
+}
+
+.skymap-chip-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.skymap-chip-meta {
+  font-size: 0.69rem;
+  color: #8b9bb4;
+}
+
+@media (max-width: 900px) {
+  .skymap-card {
+    padding: 0.9rem 0.85rem 1rem;
+  }
+
+  .skymap-chip {
+    min-height: 38px;
+    padding: 0.45rem 0.78rem;
+  }
+}

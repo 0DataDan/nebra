@@ -12,6 +12,7 @@ import { downloadEventIcs } from "./ics-export.js";
 import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
 import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
 import { mountSkyRadar } from "./radar-canvas.js";
+import { mountSkyMap } from "./sky-map.js";
 import { renderEventCue } from "./sky-icons.js";
 
 const CALENDAR_ICON = `<svg class="btn-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3.2" width="12" height="10.8" rx="2"/><path d="M5 1.8v2.6M11 1.8v2.6M2 6.8h12"/></svg>`;
@@ -71,6 +72,7 @@ const UPCOMING_SUBFILTERS = [
 
 let loadGeneration = 0;
 let activeRadar = null;
+let activeSkyMap = null;
 let drawerCoordsEl = null;
 let subfilterBarEl = null;
 
@@ -95,6 +97,7 @@ function initChrome() {
   if (els.filterTabsWrap) {
     els.filterTabsWrap.innerHTML = `
       <button class="tab active" data-primary="tonight" type="button">Tonight</button>
+      <button class="tab" data-primary="skymap" type="button">Sky Map</button>
       <button class="tab" data-primary="upcoming" type="button">Upcoming</button>
     `;
     els.filterTabsWrap.querySelectorAll(".tab").forEach((tab) => {
@@ -343,7 +346,7 @@ function getTonightFeed(now = new Date()) {
 }
 
 function getFilteredEvents() {
-  if (state.primaryTab === "tonight") return getTonightFeed();
+  if (state.primaryTab === "tonight" || state.primaryTab === "skymap") return getTonightFeed();
   const calendar = getAllCalendarEvents();
   if (state.upcomingSubfilter === "all") return calendar;
   return calendar.filter((e) => e.category === state.upcomingSubfilter);
@@ -507,6 +510,11 @@ function renderTonightRow(event, isObscured) {
 }
 
 function renderList() {
+  if (activeSkyMap) {
+    activeSkyMap.destroy();
+    activeSkyMap = null;
+  }
+
   const visible = getFilteredEvents();
   const now = new Date();
 
@@ -523,6 +531,18 @@ function renderList() {
 
   if (!visible.some((e) => e.id === state.selectedId)) {
     state.selectedId = visible[0]?.id || null;
+  }
+
+  if (state.primaryTab === "skymap") {
+    activeSkyMap = mountSkyMap(els.eventList, visible, state.location, {
+      selectedId: state.selectedId,
+      onSelect(id) {
+        state.selectedId = id;
+        openMobileInspector();
+        renderInspector();
+      },
+    });
+    return;
   }
 
   if (state.primaryTab === "tonight") {

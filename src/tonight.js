@@ -630,3 +630,111 @@ export function getTwilightTimeline(location, now = new Date()) {
     sunriseText: sunrise ? formatTimeShort(sunrise) : "--",
   };
 }
+
+// Builds a Sunset -> Sunrise timeline (10-min steps) for the full Sky Map scrubber
+export function getNightScrubWindow(location, now = new Date()) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const sunNow = getBodyHorizon(Astronomy.Body.Sun, now, observer);
+  const isDarkNow = sunNow.altitude < -6;
+
+  let start;
+  let end;
+
+  if (isDarkNow) {
+    const prevSunset = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, new Date(now.getTime() - 15 * 3600000), 1.5);
+    const nextSunrise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, now, 1.5);
+    start = prevSunset ? prevSunset.date : new Date(now.getTime() - 3 * 3600000);
+    end = nextSunrise ? nextSunrise.date : new Date(now.getTime() + 8 * 3600000);
+  } else {
+    const nextSunset = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, -1, now, 1.5);
+    start = nextSunset ? nextSunset.date : new Date(now.getTime() + 2 * 3600000);
+    const nextSunrise = Astronomy.SearchRiseSet(Astronomy.Body.Sun, observer, +1, start, 1.5);
+    end = nextSunrise ? nextSunrise.date : new Date(start.getTime() + 12 * 3600000);
+  }
+
+  const stepMs = 10 * 60000;
+  const times = [];
+  for (let t = start.getTime(); t <= end.getTime(); t += stepMs) {
+    times.push(new Date(t));
+  }
+  if (!times.length) times.push(now);
+
+  // Default to Now if dark; otherwise ~75 min after sunset so the evening sky is populated
+  const defaultTargetMs = isDarkNow ? now.getTime() : start.getTime() + 75 * 60000;
+  let defaultIndex = 0;
+  let bestDiff = Infinity;
+  times.forEach((d, idx) => {
+    const diff = Math.abs(d.getTime() - defaultTargetMs);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      defaultIndex = idx;
+    }
+  });
+
+  return { times, defaultIndex, isDarkNow };
+}
+
+// Evaluates every Tonight target's live azimuth & altitude at a specific scrubbed timestamp
+export function getSkyMapTargetsAt(targets, location, date) {
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
+  const plotted = [];
+
+  for (const ev of targets) {
+    let hor = null;
+
+    if (ev.body && Astronomy.Body[ev.body]) {
+      hor = getBodyHorizon(Astronomy.Body[ev.body], date, observer);
+    } else if (typeof ev.ra === "number" && typeof ev.dec === "number") {
+      hor = getFixedHorizon(ev.ra, ev.dec, date, observer);
+    } else if (ev.category === "iss" && Array.isArray(ev.track) && ev.track.length) {
+      const tMs = date.getTime();
+      const firstMs = ev.track[0].date.getTime();
+      const lastMs = ev.track[ev.track.length - 1].date.getTime();
+      if (tMs >= firstMs - 300000 && tMs <= lastMs + 300000) {
+        let closest = ev.track[0];
+        let minDiff = Infinity;
+        for (const pt of ev.track) {
+          const d = Math.abs(pt.date.getTime() - tMs);
+          if (d < minDiff) {
+            minDiff = d;
+            closest = pt;
+          }
+        }
+        hor = {
+          azimuth: closest.azimuth,
+          altitude: closest.altitude,
+          cardinal: azimuthToCardinal(closest.azimuth),
+        };
+      }
+    }
+
+    if (!hor || hor.altitude < 0) continue;
+
+    const kind =
+      ev.subCategory === "moon" || ev.body === "Moon"
+        ? "moon"
+        : ev.subCategory === "planet"
+          ? "planet"
+          : ev.category === "iss"
+            ? "iss"
+            : "star";
+
+    const shortLabel = ev.title
+      .replace(/\s*\([^)]*\)$/, "")
+      .replace(/^The\s+/i, "")
+      .replace(/\s+Meteor Shower$/i, "");
+
+    plotted.push({
+      id: ev.id,
+      label: shortLabel,
+      kind,
+      body: ev.body || null,
+      azimuth: hor.azimuth,
+      altitude: hor.altitude,
+      cardinal: hor.cardinal,
+    });
+  }
+
+  const order = { iss: 0, moon: 1, planet: 2, star: 3 };
+  return plotted.sort((a, b) => (order[a.kind] ?? 9) - (order[b.kind] ?? 9) || b.altitude - a.altitude);
+}
