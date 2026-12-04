@@ -2030,3 +2030,41 @@ body {
     padding: 0.45rem 0.78rem;
   }
 }
+
+/* Option A (Planisphere) legend + hide duplicate Sky Radar on desktop */
+.skymap-legend {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1.15rem;
+  font-size: 0.66rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 0.75rem;
+}
+
+.skymap-legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.legend-line {
+  display: inline-block;
+  width: 16px;
+  height: 0;
+}
+
+.legend-line.ecliptic {
+  border-top: 1.5px dashed rgba(219, 185, 106, 0.65);
+}
+
+.legend-line.constel {
+  border-top: 1.5px solid rgba(134, 168, 219, 0.55);
+}
+
+@media (min-width: 901px) {
+  body.skymap-active #sky-radar-mount {
+    display: none;
+  }
+}

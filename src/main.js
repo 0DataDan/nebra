@@ -533,6 +533,8 @@ function renderList() {
     state.selectedId = visible[0]?.id || null;
   }
 
+  document.body.classList.toggle("skymap-active", state.primaryTab === "skymap");
+
   if (state.primaryTab === "skymap") {
     activeSkyMap = mountSkyMap(els.eventList, visible, state.location, {
       selectedId: state.selectedId,

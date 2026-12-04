@@ -1,8 +1,10 @@
+import * as Astronomy from "astronomy-engine";
 import { azimuthToCardinal } from "./astro-events.js";
 import { getNightScrubWindow, getSkyMapTargetsAt } from "./tonight.js";
 import { createCompassController } from "./compass.js";
 
 const DEG2RAD = Math.PI / 180;
+const OBLIQUITY_RAD = 23.4393 * DEG2RAD;
 
 const PLANET_TINTS = {
   Mercury: "#b8c2d1",
@@ -12,42 +14,236 @@ const PLANET_TINTS = {
   Saturn: "#dfd09c",
 };
 
+// Real J2000 star catalog (RA hours, Dec degrees, visual mag) for constellation figures & background field
+const CHART_STARS = {
+  // Orion
+  betelgeuse: [5.92, 7.41, 0.5],
+  bellatrix: [5.42, 6.35, 1.6],
+  mintaka: [5.53, -0.3, 2.2],
+  alnilam: [5.6, -1.2, 1.7],
+  alnitak: [5.68, -1.94, 1.8],
+  saiph: [5.8, -9.67, 2.1],
+  rigel: [5.24, -8.2, 0.1],
+  // Big Dipper (Ursa Major)
+  dubhe: [11.06, 61.75, 1.8],
+  merak: [11.03, 56.38, 2.4],
+  phecda: [11.9, 53.69, 2.4],
+  megrez: [12.26, 57.03, 3.3],
+  alioth: [12.9, 55.96, 1.8],
+  mizar: [13.4, 54.93, 2.2],
+  alkaid: [13.79, 49.31, 1.9],
+  // Cassiopeia
+  caph: [0.15, 59.15, 2.3],
+  schedar: [0.68, 56.54, 2.2],
+  gammacas: [0.95, 60.72, 2.5],
+  ruchbah: [1.43, 60.24, 2.7],
+  segin: [1.91, 63.67, 3.4],
+  // Taurus
+  aldebaran: [4.6, 16.51, 0.9],
+  ain: [4.48, 19.18, 3.5],
+  hyadum1: [4.33, 15.63, 3.6],
+  elnath: [5.44, 28.61, 1.7],
+  tianguan: [5.63, 21.14, 3.0],
+  // Auriga
+  capella: [5.28, 46.0, 0.1],
+  menkalinan: [5.99, 44.95, 1.9],
+  mahasim: [5.99, 37.21, 2.6],
+  hassaleh: [4.95, 33.17, 2.7],
+  // Gemini
+  castor: [7.58, 31.89, 1.6],
+  pollux: [7.76, 28.03, 1.1],
+  alhena: [6.63, 16.4, 1.9],
+  wasat: [7.34, 21.98, 3.5],
+  mebsuta: [6.73, 25.13, 3.0],
+  // Canis Major
+  sirius: [6.75, -16.72, -1.5],
+  mirzam: [6.38, -17.96, 2.0],
+  wezen: [7.14, -26.39, 1.8],
+  adhara: [6.98, -28.97, 1.5],
+  aludra: [7.4, -29.3, 2.5],
+  // Cygnus & Summer Triangle
+  vega: [18.62, 38.78, 0.0],
+  deneb: [20.69, 45.28, 1.3],
+  altair: [19.85, 8.87, 0.8],
+  sadr: [20.37, 40.26, 2.2],
+  albireo: [19.51, 27.96, 3.1],
+  gienah: [20.77, 33.97, 2.5],
+  deltacyg: [19.75, 45.13, 2.9],
+  // Leo
+  regulus: [10.14, 11.97, 1.4],
+  algieba: [10.33, 19.84, 2.0],
+  zosma: [11.24, 20.52, 2.6],
+  denebola: [11.82, 14.57, 2.1],
+  chertan: [11.24, 15.43, 3.3],
+  // Extra bright field stars
+  polaris: [2.53, 89.26, 2.0],
+  procyon: [7.66, 5.22, 0.4],
+  arcturus: [14.26, 19.18, -0.05],
+  spica: [13.42, -11.16, 1.0],
+  antares: [16.49, -26.43, 1.0],
+  fomalhaut: [22.96, -29.62, 1.2],
+  alpheratz: [0.14, 29.09, 2.1],
+  mirfak: [3.41, 49.86, 1.8],
+  algol: [3.14, 40.96, 2.1],
+  hamal: [2.12, 23.46, 2.0],
+};
+
+const CONSTELLATIONS = [
+  {
+    name: "ORION",
+    anchor: "alnilam",
+    edges: [
+      ["betelgeuse", "bellatrix"],
+      ["bellatrix", "mintaka"],
+      ["mintaka", "alnilam"],
+      ["alnilam", "alnitak"],
+      ["alnitak", "betelgeuse"],
+      ["mintaka", "rigel"],
+      ["alnitak", "saiph"],
+      ["rigel", "saiph"],
+    ],
+  },
+  {
+    name: "URSA MAJOR",
+    anchor: "megrez",
+    edges: [
+      ["dubhe", "merak"],
+      ["merak", "phecda"],
+      ["phecda", "megrez"],
+      ["megrez", "dubhe"],
+      ["megrez", "alioth"],
+      ["alioth", "mizar"],
+      ["mizar", "alkaid"],
+    ],
+  },
+  {
+    name: "CASSIOPEIA",
+    anchor: "gammacas",
+    edges: [
+      ["caph", "schedar"],
+      ["schedar", "gammacas"],
+      ["gammacas", "ruchbah"],
+      ["ruchbah", "segin"],
+    ],
+  },
+  {
+    name: "TAURUS",
+    anchor: "aldebaran",
+    edges: [
+      ["elnath", "ain"],
+      ["ain", "hyadum1"],
+      ["hyadum1", "aldebaran"],
+      ["aldebaran", "tianguan"],
+    ],
+  },
+  {
+    name: "AURIGA",
+    anchor: "capella",
+    edges: [
+      ["capella", "menkalinan"],
+      ["menkalinan", "mahasim"],
+      ["mahasim", "elnath"],
+      ["elnath", "hassaleh"],
+      ["hassaleh", "capella"],
+    ],
+  },
+  {
+    name: "GEMINI",
+    anchor: "pollux",
+    edges: [
+      ["castor", "pollux"],
+      ["castor", "mebsuta"],
+      ["pollux", "wasat"],
+      ["wasat", "alhena"],
+    ],
+  },
+  {
+    name: "CANIS MAJOR",
+    anchor: "sirius",
+    edges: [
+      ["mirzam", "sirius"],
+      ["sirius", "wezen"],
+      ["wezen", "adhara"],
+      ["wezen", "aludra"],
+    ],
+  },
+  {
+    name: "CYGNUS",
+    anchor: "sadr",
+    edges: [
+      ["deneb", "sadr"],
+      ["sadr", "albireo"],
+      ["deltacyg", "sadr"],
+      ["sadr", "gienah"],
+    ],
+  },
+  {
+    name: "LEO",
+    anchor: "algieba",
+    edges: [
+      ["regulus", "algieba"],
+      ["algieba", "zosma"],
+      ["zosma", "denebola"],
+      ["denebola", "chertan"],
+      ["chertan", "regulus"],
+    ],
+  },
+];
+
+// Precompute 72 ecliptic RA/Dec sample points (every 5° of ecliptic longitude)
+const ECLIPTIC_SAMPLES = Array.from({ length: 73 }, (_, i) => {
+  const lon = i * 5 * DEG2RAD;
+  const sinDec = Math.sin(OBLIQUITY_RAD) * Math.sin(lon);
+  const dec = Math.asin(sinDec) / DEG2RAD;
+  const raRad = Math.atan2(Math.cos(OBLIQUITY_RAD) * Math.sin(lon), Math.cos(lon));
+  const raHours = (((raRad / DEG2RAD) % 360) + 360) % 360 / 15;
+  return { ra: raHours, dec };
+});
+
 function formatClock(date) {
   return date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
 }
 
 export function mountSkyMap(container, targets, location, { selectedId, onSelect }) {
   const win = getNightScrubWindow(location, new Date());
+  const observer = new Astronomy.Observer(location.lat, location.lon, location.elevation || 0);
   let activeIndex = win.defaultIndex;
   let currentSelectedId = selectedId;
   let hoveredId = null;
   let compassActive = false;
   let headingOffsetDeg = 0;
-  let displaySize = 320;
+  let displaySize = 360;
   let lastPlotted = [];
   let cachedIndex = -1;
   let cachedItems = [];
+  let cachedChartStars = {};
+  let cachedEcliptic = [];
 
   container.innerHTML = `
-    <section class="skymap-view" aria-label="Interactive all-sky dome">
+    <section class="skymap-view" aria-label="Interactive planisphere star chart">
       <div class="skymap-card">
         <div class="skymap-header">
           <div>
-            <span class="mono muted skymap-kicker">ALL-SKY DOME</span>
+            <span class="mono muted skymap-kicker">PLANISPHERE · STAR CHART</span>
             <p class="skymap-time-readout mono" id="skymap-time-label"></p>
           </div>
           <span class="mono skymap-count" id="skymap-count"></span>
         </div>
 
         <div class="skymap-canvas-wrap">
-          <canvas class="skymap-canvas" aria-label="Polar all-sky map. Tap any object to inspect it."></canvas>
+          <canvas class="skymap-canvas" aria-label="Planisphere star chart with constellations and ecliptic. Tap any object to inspect it."></canvas>
+        </div>
+
+        <div class="skymap-legend mono muted">
+          <span><i class="legend-line ecliptic"></i>Ecliptic path</span>
+          <span><i class="legend-line constel"></i>Constellations</span>
         </div>
 
         <div class="radar-scrubber skymap-scrubber">
           <div class="scrubber-header">
             <span class="mono muted">TONIGHT'S SKY</span>
             <div class="scrubber-controls">
-              <button type="button" class="scrubber-reset compass-btn mono" id="skymap-compass-btn" title="Rotate the sky dome to match the direction you're facing">Live Compass</button>
+              <button type="button" class="scrubber-reset compass-btn mono" id="skymap-compass-btn" title="Rotate the star chart to match the direction you're facing">Live Compass</button>
               <button type="button" class="scrubber-reset mono" id="skymap-reset-btn">${win.isDarkNow ? "Now" : "Evening"}</button>
             </div>
           </div>
@@ -65,7 +261,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
           </div>
         </div>
 
-        <p class="skymap-note" id="skymap-note">Tap any object on the dome—or pick one below—to open its target radar.</p>
+        <p class="skymap-note" id="skymap-note">Tap any planet, Moon, or landmark on the chart—or pick below—to inspect it.</p>
       </div>
 
       <div class="skymap-chips-section">
@@ -96,12 +292,23 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
     };
   }
 
-  function getItemsForActiveTime() {
-    if (cachedIndex !== activeIndex) {
-      cachedIndex = activeIndex;
-      cachedItems = getSkyMapTargetsAt(targets, location, win.times[activeIndex]);
+  function ensureFrameCache() {
+    if (cachedIndex === activeIndex) return;
+    cachedIndex = activeIndex;
+    const date = win.times[activeIndex];
+    cachedItems = getSkyMapTargetsAt(targets, location, date);
+
+    const starHorizons = {};
+    for (const [key, [ra, dec, mag]] of Object.entries(CHART_STARS)) {
+      const h = Astronomy.Horizon(date, observer, ra, dec, "normal");
+      starHorizons[key] = { azimuth: h.azimuth, altitude: h.altitude, mag };
     }
-    return cachedItems;
+    cachedChartStars = starHorizons;
+
+    cachedEcliptic = ECLIPTIC_SAMPLES.map((pt) => {
+      const h = Astronomy.Horizon(date, observer, pt.ra, pt.dec, "normal");
+      return { azimuth: h.azimuth, altitude: h.altitude };
+    });
   }
 
   function renderChips(items) {
@@ -140,7 +347,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
         compassBtn.textContent = "Live Compass";
         onSelect(btn.dataset.id);
         draw();
-        renderChips(getItemsForActiveTime());
+        renderChips(cachedItems);
       });
     });
   }
@@ -148,7 +355,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
   function resizeCanvas() {
     const wrap = container.querySelector(".skymap-canvas-wrap");
     if (!wrap) return;
-    const width = Math.min(390, Math.max(250, Math.floor(wrap.clientWidth || 320)));
+    const width = Math.min(440, Math.max(260, Math.floor(wrap.clientWidth || 340)));
     displaySize = width;
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * dpr);
@@ -160,8 +367,9 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
   }
 
   function draw() {
+    ensureFrameCache();
     const currentDate = win.times[activeIndex];
-    const items = getItemsForActiveTime();
+    const items = cachedItems;
     const size = displaySize;
     const cx = size / 2;
     const cy = size / 2;
@@ -170,67 +378,111 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
     timeLabelEl.textContent = compassActive
       ? `${formatClock(currentDate)} · FACING ${Math.round(headingOffsetDeg)}° ${azimuthToCardinal(headingOffsetDeg)}`
       : formatClock(currentDate);
-    countEl.textContent = `${items.length} VISIBLE`;
+    countEl.textContent = `${items.length} TARGETS`;
 
     ctx.clearRect(0, 0, size, size);
 
-    // Radial dome background
-    const domeGrad = ctx.createRadialGradient(cx, cy, radius * 0.06, cx, cy, radius);
-    domeGrad.addColorStop(0, "rgba(255, 255, 255, 0.042)");
-    domeGrad.addColorStop(1, "rgba(6, 10, 18, 0.52)");
+    // Deep night-sky dome fill
+    const domeGrad = ctx.createRadialGradient(cx, cy, radius * 0.05, cx, cy, radius);
+    domeGrad.addColorStop(0, "#111c32");
+    domeGrad.addColorStop(0.7, "#0b1323");
+    domeGrad.addColorStop(1, "#070c17");
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
     ctx.fillStyle = domeGrad;
     ctx.fill();
 
+    // Clip starfield, constellations & ecliptic cleanly inside horizon circle
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.clip();
+
+    // Subtle 45° mid-sky ring only (keeps planisphere airy, unlike the targeting radar)
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius * 0.5, 0, Math.PI * 2);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.045)";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // 1. Ecliptic arc (dashed warm gold path of Sun, Moon & planets)
+    ctx.save();
+    ctx.setLineDash([4, 5]);
+    ctx.beginPath();
+    let drawingEcliptic = false;
+    for (const pt of cachedEcliptic) {
+      if (pt.altitude >= -2) {
+        const pos = projectPoint(pt.azimuth, Math.max(0, pt.altitude), cx, cy, radius);
+        if (!drawingEcliptic) {
+          ctx.moveTo(pos.x, pos.y);
+          drawingEcliptic = true;
+        } else {
+          ctx.lineTo(pos.x, pos.y);
+        }
+      } else {
+        drawingEcliptic = false;
+      }
+    }
+    ctx.strokeStyle = "rgba(219, 185, 106, 0.28)";
+    ctx.lineWidth = 1.15;
+    ctx.stroke();
+    ctx.restore();
+
+    // 2. Constellation stick-figure lines & quiet region labels
+    ctx.strokeStyle = "rgba(134, 168, 219, 0.24)";
+    ctx.lineWidth = 0.95;
+    for (const c of CONSTELLATIONS) {
+      for (const [aKey, bKey] of c.edges) {
+        const a = cachedChartStars[aKey];
+        const b = cachedChartStars[bKey];
+        if (!a || !b || a.altitude < 0 || b.altitude < 0) continue;
+        const pa = projectPoint(a.azimuth, a.altitude, cx, cy, radius);
+        const pb = projectPoint(b.azimuth, b.altitude, cx, cy, radius);
+        ctx.beginPath();
+        ctx.moveTo(pa.x, pa.y);
+        ctx.lineTo(pb.x, pb.y);
+        ctx.stroke();
+      }
+
+      const anchor = cachedChartStars[c.anchor];
+      if (anchor && anchor.altitude > 10) {
+        const pa = projectPoint(anchor.azimuth, anchor.altitude, cx, cy, radius);
+        ctx.font = '8.5px "JetBrains Mono", monospace';
+        ctx.fillStyle = "rgba(134, 168, 219, 0.38)";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(c.name, pa.x, pa.y + 13);
+      }
+    }
+
+    // 3. Background magnitude-scaled starfield
+    for (const star of Object.values(cachedChartStars)) {
+      if (star.altitude < 0) continue;
+      const pos = projectPoint(star.azimuth, star.altitude, cx, cy, radius);
+      const r = Math.max(0.85, Math.min(2.3, 2.0 - star.mag * 0.34));
+      const alpha = Math.max(0.32, Math.min(0.88, 0.78 - star.mag * 0.12));
+      ctx.beginPath();
+      ctx.arc(pos.x, pos.y, r, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(226, 236, 250, ${alpha.toFixed(2)})`;
+      ctx.fill();
+    }
+
+    ctx.restore();
+
     // Horizon ring (0°)
     ctx.beginPath();
     ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.strokeStyle = compassActive ? "rgba(219, 185, 106, 0.45)" : "rgba(255, 255, 255, 0.16)";
+    ctx.strokeStyle = compassActive ? "rgba(219, 185, 106, 0.5)" : "rgba(255, 255, 255, 0.18)";
     ctx.lineWidth = compassActive ? 1.5 : 1;
     ctx.stroke();
 
-    // 30° and 60° altitude rings
-    [30, 60].forEach((alt) => {
-      const r = ((90 - alt) / 90) * radius;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.065)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.font = '10px "JetBrains Mono", monospace';
-      ctx.fillStyle = "#6c7f9b";
-      ctx.textAlign = "left";
-      ctx.textBaseline = "middle";
-      ctx.fillText(`${alt}°`, cx + 4, cy - r + 1);
-    });
-
-    // Subtle zenith cross at center
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(cx - 4, cy);
-    ctx.lineTo(cx + 4, cy);
-    ctx.moveTo(cx, cy - 4);
-    ctx.lineTo(cx, cy + 4);
-    ctx.stroke();
-
-    // Cardinal lines & labels
+    // Cardinal labels outside horizon ring
     [
       { label: "N", az: 0 },
       { label: "E", az: 90 },
       { label: "S", az: 180 },
       { label: "W", az: 270 },
     ].forEach((c) => {
-      const p1 = projectPoint(c.az, 0, cx, cy, radius);
-      ctx.beginPath();
-      ctx.moveTo(cx, cy);
-      ctx.lineTo(p1.x, p1.y);
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.05)";
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
       const labelR = radius + 14;
       const relAngle = (c.az - (compassActive ? headingOffsetDeg : 0) - 90) * DEG2RAD;
       ctx.font = '10.5px "JetBrains Mono", monospace';
@@ -240,7 +492,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
       ctx.fillText(c.label, cx + labelR * Math.cos(relAngle), cy + labelR * Math.sin(relAngle));
     });
 
-    // Plot all visible objects
+    // 4. Interactive Tonight targets (Moon, planets, ISS, key landmarks)
     lastPlotted = [];
     const placedLabels = [];
 
@@ -251,7 +503,6 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
 
       lastPlotted.push({ ...item, x: pos.x, y: pos.y });
 
-      // Selection / hover halo
       if (isSelected || isHovered) {
         ctx.beginPath();
         ctx.arc(pos.x, pos.y, isSelected ? 11 : 9, 0, Math.PI * 2);
@@ -277,19 +528,19 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
           ctx.translate(pos.x, pos.y);
           ctx.rotate(-0.32);
           ctx.beginPath();
-          ctx.ellipse(0, 0, 7.5, 2.2, 0, 0, Math.PI * 2);
-          ctx.strokeStyle = "rgba(223, 208, 156, 0.75)";
+          ctx.ellipse(0, 0, 7.8, 2.2, 0, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(223, 208, 156, 0.8)";
           ctx.lineWidth = 1.1;
           ctx.stroke();
           ctx.restore();
         } else {
           ctx.beginPath();
-          ctx.arc(pos.x, pos.y, 6, 0, Math.PI * 2);
+          ctx.arc(pos.x, pos.y, 6.2, 0, Math.PI * 2);
           ctx.fillStyle = "rgba(219, 185, 106, 0.16)";
           ctx.fill();
         }
         ctx.beginPath();
-        ctx.arc(pos.x, pos.y, 3.4, 0, Math.PI * 2);
+        ctx.arc(pos.x, pos.y, 3.6, 0, Math.PI * 2);
         ctx.fillStyle = tint;
         ctx.fill();
       } else if (item.kind === "iss") {
@@ -297,32 +548,32 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
         ctx.arc(pos.x, pos.y, 3.6, 0, Math.PI * 2);
         ctx.fillStyle = "#6ee7b7";
         ctx.fill();
-      } else {
+      } else if (isSelected) {
         ctx.beginPath();
-        ctx.arc(pos.x, pos.y, 2.4, 0, Math.PI * 2);
-        ctx.fillStyle = isSelected ? "#dbb96a" : "#cbd5e1";
+        ctx.arc(pos.x, pos.y, 2.8, 0, Math.PI * 2);
+        ctx.fillStyle = "#dbb96a";
         ctx.fill();
       }
 
-      // Collision-checked label (always prioritize selected, Moon, and planets)
-      const alignRight = pos.x > cx + radius * 0.5;
-      const lx = alignRight ? pos.x - 8 : pos.x + 8;
-      const ly = pos.y - 4;
-      const collides =
-        !isSelected &&
-        placedLabels.some((p) => Math.abs(p.x - pos.x) < 42 && Math.abs(p.y - ly) < 14);
+      // Label planets, Moon, ISS, and selected object (stars already have constellation context)
+      const shouldLabel =
+        isSelected || item.kind === "moon" || item.kind === "planet" || item.kind === "iss";
+      if (shouldLabel) {
+        const alignRight = pos.x > cx + radius * 0.45;
+        const lx = alignRight ? pos.x - 9 : pos.x + 9;
+        const ly = pos.y - 3;
+        const collides =
+          !isSelected &&
+          placedLabels.some((p) => Math.abs(p.x - pos.x) < 48 && Math.abs(p.y - ly) < 14);
 
-      if (!collides) {
-        placedLabels.push({ x: pos.x, y: ly });
-        ctx.font = `${isSelected ? "600 " : ""}10px "JetBrains Mono", monospace`;
-        ctx.fillStyle = isSelected
-          ? "#dbb96a"
-          : item.kind === "moon" || item.kind === "planet"
-            ? "#e2e8f0"
-            : "#94a3b8";
-        ctx.textAlign = alignRight ? "right" : "left";
-        ctx.textBaseline = "middle";
-        ctx.fillText(item.label, lx, ly);
+        if (!collides) {
+          placedLabels.push({ x: pos.x, y: ly });
+          ctx.font = `${isSelected ? "600 " : "500 "}10px "JetBrains Mono", monospace`;
+          ctx.fillStyle = isSelected ? "#dbb96a" : "#f1f5f9";
+          ctx.textAlign = alignRight ? "right" : "left";
+          ctx.textBaseline = "middle";
+          ctx.fillText(item.label, lx, ly);
+        }
       }
     });
   }
@@ -353,7 +604,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
     compassBtn.textContent = "Live Compass";
     onSelect(hit.id);
     draw();
-    renderChips(getItemsForActiveTime());
+    renderChips(cachedItems);
   });
 
   canvas.addEventListener("mousemove", (e) => {
@@ -391,14 +642,14 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
   sliderEl.addEventListener("input", () => {
     activeIndex = Number(sliderEl.value);
     draw();
-    renderChips(getItemsForActiveTime());
+    renderChips(cachedItems);
   });
 
   resetBtn.addEventListener("click", () => {
     activeIndex = win.defaultIndex;
     sliderEl.value = String(win.defaultIndex);
     draw();
-    renderChips(getItemsForActiveTime());
+    renderChips(cachedItems);
   });
 
   compassBtn.addEventListener("click", async () => {
@@ -407,7 +658,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
       compassActive = false;
       compassBtn.classList.remove("active");
       compassBtn.textContent = "Live Compass";
-      noteEl.textContent = "Tap any object on the dome—or pick one below—to open its target radar.";
+      noteEl.textContent = "Tap any planet, Moon, or landmark on the chart—or pick below—to inspect it.";
       draw();
       return;
     }
@@ -417,7 +668,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
       compassActive = true;
       compassBtn.classList.add("active");
       compassBtn.textContent = "Stop Compass";
-      noteEl.textContent = "Dome rotates live with your heading. Tap any object to lock on.";
+      noteEl.textContent = "Chart rotates live with your heading. Tap any target to lock on.";
       draw();
     }
   });
@@ -425,7 +676,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
   const onResize = () => resizeCanvas();
   window.addEventListener("resize", onResize);
   resizeCanvas();
-  renderChips(getItemsForActiveTime());
+  renderChips(cachedItems);
 
   return {
     destroy() {
