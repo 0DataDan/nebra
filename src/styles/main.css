@@ -2068,3 +2068,15 @@ body {
     display: none;
   }
 }
+
+/* Allow horizontal drag-to-pan on the Horizon Panorama without blocking vertical scroll */
+.panorama-canvas {
+  cursor: grab;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.panorama-canvas:active {
+  cursor: grabbing;
+}

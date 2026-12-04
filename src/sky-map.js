@@ -212,6 +212,12 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
   let hoveredId = null;
   let compassActive = false;
   let headingOffsetDeg = 180;
+  let panAzimuthDeg = 180;
+  let isPointerDown = false;
+  let didDrag = false;
+  let dragStartX = 0;
+  let dragStartY = 0;
+  let dragStartAz = 180;
   let displayW = 540;
   let displayH = 260;
   let lastPlotted = [];
@@ -262,7 +268,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
           </div>
         </div>
 
-        <p class="skymap-note" id="skymap-note">Horizon-to-zenith view centered South. Tap any object—or pick below—to inspect it.</p>
+        <p class="skymap-note" id="skymap-note">Drag left or right to pan 360°. Tap any object—or pick below—to inspect it.</p>
       </div>
 
       <div class="skymap-chips-section">
@@ -287,7 +293,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
   function projectHorizon(azimuth, altitude) {
     const plotW = displayW - PAD.left - PAD.right;
     const plotH = displayH - PAD.top - PAD.bottom;
-    const centerAz = compassActive ? headingOffsetDeg : 180;
+    const centerAz = compassActive ? headingOffsetDeg : panAzimuthDeg;
     const delta = ((azimuth - centerAz + 540) % 360) - 180; // [-180, +180)
     const x = PAD.left + ((delta + 180) / 360) * plotW;
     const clampedAlt = Math.max(0, Math.min(90, altitude));
@@ -379,9 +385,13 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
     const plotH = displayH - PAD.top - PAD.bottom;
     const horizonY = PAD.top + plotH;
 
+    const activeCenterAz = compassActive ? headingOffsetDeg : panAzimuthDeg;
+    const isPanned = !compassActive && Math.abs(((panAzimuthDeg - 180 + 540) % 360) - 180) > 2;
     timeLabelEl.textContent = compassActive
-      ? `${formatClock(currentDate)} · FACING ${Math.round(headingOffsetDeg)}° ${azimuthToCardinal(headingOffsetDeg)}`
-      : formatClock(currentDate);
+      ? `${formatClock(currentDate)} · FACING ${Math.round(activeCenterAz)}° ${azimuthToCardinal(activeCenterAz)}`
+      : isPanned
+        ? `${formatClock(currentDate)} · VIEWING ${Math.round(activeCenterAz)}° ${azimuthToCardinal(activeCenterAz)}`
+        : `${formatClock(currentDate)} · SOUTH`;
     countEl.textContent = `${items.length} TARGETS`;
 
     ctx.clearRect(0, 0, displayW, displayH);
@@ -631,7 +641,8 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
       ctx.stroke();
 
       ctx.font = `${t.major ? "600 10px" : "9px"} "JetBrains Mono", monospace`;
-      ctx.fillStyle = t.label === "S" && !compassActive ? "#dbb96a" : t.major ? "#cbd5e1" : "#6c7f9b";
+      const distFromCenter = Math.abs(((t.az - activeCenterAz + 540) % 360) - 180);
+      ctx.fillStyle = t.major && distFromCenter < 22 ? "#dbb96a" : t.major ? "#cbd5e1" : "#6c7f9b";
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       ctx.fillText(t.label, x, horizonY + 8);
@@ -654,7 +665,69 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
     return best;
   }
 
+  canvas.addEventListener("pointerdown", (e) => {
+    if (e.button && e.button !== 0) return;
+    isPointerDown = true;
+    didDrag = false;
+    dragStartX = e.clientX;
+    dragStartY = e.clientY;
+    dragStartAz = compassActive ? headingOffsetDeg : panAzimuthDeg;
+  });
+
+  canvas.addEventListener("pointermove", (e) => {
+    if (isPointerDown) {
+      const dx = e.clientX - dragStartX;
+      const dy = e.clientY - dragStartY;
+      if (!didDrag && Math.abs(dx) > 6 && Math.abs(dx) > Math.abs(dy)) {
+        didDrag = true;
+        canvas.setPointerCapture?.(e.pointerId);
+        if (compassActive) {
+          compass.stop();
+          compassActive = false;
+          compassBtn.classList.remove("active");
+          compassBtn.textContent = "Live Compass";
+          noteEl.textContent = "Drag left or right to pan 360°. Tap any object—or pick below—to inspect it.";
+        }
+      }
+      if (didDrag) {
+        const plotW = Math.max(1, displayW - PAD.left - PAD.right);
+        const degPerPx = 360 / plotW;
+        panAzimuthDeg = (((dragStartAz - dx * degPerPx) % 360) + 360) % 360;
+        canvas.style.cursor = "grabbing";
+        draw();
+      }
+      return;
+    }
+
+    const hit = findHit(e.clientX, e.clientY);
+    const nextHover = hit ? hit.id : null;
+    canvas.style.cursor = hit ? "pointer" : "grab";
+    if (nextHover !== hoveredId) {
+      hoveredId = nextHover;
+      draw();
+    }
+  });
+
+  function endDrag(e) {
+    if (!isPointerDown) return;
+    isPointerDown = false;
+    if (didDrag) {
+      canvas.releasePointerCapture?.(e.pointerId);
+      setTimeout(() => {
+        didDrag = false;
+      }, 0);
+    }
+    canvas.style.cursor = "grab";
+  }
+
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
   canvas.addEventListener("click", (e) => {
+    if (didDrag) {
+      didDrag = false;
+      return;
+    }
     const hit = findHit(e.clientX, e.clientY);
     if (!hit) return;
     currentSelectedId = hit.id;
@@ -667,20 +740,10 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
     renderChips(cachedItems);
   });
 
-  canvas.addEventListener("mousemove", (e) => {
-    const hit = findHit(e.clientX, e.clientY);
-    const nextHover = hit ? hit.id : null;
-    canvas.style.cursor = hit ? "pointer" : "default";
-    if (nextHover !== hoveredId) {
-      hoveredId = nextHover;
-      draw();
-    }
-  });
-
   canvas.addEventListener("mouseleave", () => {
-    if (hoveredId !== null) {
+    if (!isPointerDown && hoveredId !== null) {
       hoveredId = null;
-      canvas.style.cursor = "default";
+      canvas.style.cursor = "grab";
       draw();
     }
   });
@@ -707,6 +770,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
 
   resetBtn.addEventListener("click", () => {
     activeIndex = win.defaultIndex;
+    panAzimuthDeg = 180;
     sliderEl.value = String(win.defaultIndex);
     draw();
     renderChips(cachedItems);
@@ -718,7 +782,7 @@ export function mountSkyMap(container, targets, location, { selectedId, onSelect
       compassActive = false;
       compassBtn.classList.remove("active");
       compassBtn.textContent = "Live Compass";
-      noteEl.textContent = "Horizon-to-zenith view centered South. Tap any object—or pick below—to inspect it.";
+      noteEl.textContent = "Drag left or right to pan 360°. Tap any object—or pick below—to inspect it.";
       draw();
       return;
     }
