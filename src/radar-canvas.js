@@ -1,4 +1,5 @@
 import { azimuthToCardinal, sampleEventTrack } from "./astro-events.js";
+import { altitudeLabel } from "./tonight.js";
 import { createCompassController, getAimGuidance } from "./compass.js";
 import { unlockLockAudio, playLockClick } from "./sound.js";
 
@@ -98,11 +99,11 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
 
       <div class="radar-readout">
         <div class="radar-readout-cell">
-          <span class="telemetry-label">Azimuth</span>
+          <span class="telemetry-label">Direction</span>
           <span class="telemetry-value" id="radar-az">--</span>
         </div>
         <div class="radar-readout-cell">
-          <span class="telemetry-label">Altitude</span>
+          <span class="telemetry-label">Height</span>
           <span class="telemetry-value" id="radar-alt">--</span>
         </div>
         <div class="radar-readout-cell">
@@ -404,7 +405,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
 
     // Telemetry readouts
     azEl.textContent = `${Math.round(current.azimuth)}° ${current.cardinal}`;
-    altEl.textContent = `${current.altitude.toFixed(1)}°`;
+    altEl.textContent = current.altitude >= 0 ? `${current.altitude.toFixed(1)}° · ${altitudeLabel(current.altitude)}` : `${current.altitude.toFixed(1)}°`;
     timeEl.textContent = formatClock(current.date);
 
     if (compassActive) {

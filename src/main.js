@@ -148,7 +148,8 @@ function renderInspector() {
 
   state.selectedId = event.id;
 
-  const { main: titleMain, badge: titleBadge } = splitTitleBadge(event.title);
+  const { main: titleMain, badge: parsedBadge } = splitTitleBadge(event.title);
+  const titleBadge = event.inspectorBadge || parsedBadge;
 
   const fullDateStr = event.isTonightTarget
     ? `${event.statusBadge} · ${event.timeHint}`
@@ -254,7 +255,8 @@ function renderList() {
   els.eventList.innerHTML = visible
     .map((event) => {
       const selectedClass = event.id === state.selectedId ? "selected" : "";
-      const { main: titleMain, badge: titleBadge } = splitTitleBadge(event.title);
+      const { main: titleMain, badge: parsedBadge } = splitTitleBadge(event.title);
+      const titleBadge = event.listBadge || parsedBadge;
 
       if (event.isTonightTarget) {
         const cleanCategory = event.categoryLabel.replace(/^Tonight\s*·\s*/i, "");
@@ -278,7 +280,7 @@ function renderList() {
               <p class="event-summary">${event.summary}</p>
             </div>
             <div class="event-actions">
-              <span class="bearing-pill mono">${Math.round(event.azimuth)}° ${event.cardinal}</span>
+              <span class="bearing-pill mono">Look ${event.cardinal}</span>
             </div>
           </article>
         `;
