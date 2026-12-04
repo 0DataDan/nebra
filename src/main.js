@@ -48,6 +48,12 @@ const els = {
 let loadGeneration = 0;
 let activeRadar = null;
 
+function splitTitleBadge(title) {
+  const m = title.match(/^(.+?)\s*\(([^)]+)\)$/);
+  if (!m) return { main: title, badge: "" };
+  return { main: m[1].trim(), badge: m[2].trim() };
+}
+
 function openMobileInspector() {
   state.mobileSheetOpen = true;
   els.inspectorColumn?.classList.add("mobile-open");
@@ -141,6 +147,8 @@ function renderInspector() {
 
   state.selectedId = event.id;
 
+  const { main: titleMain, badge: titleBadge } = splitTitleBadge(event.title);
+
   const fullDateStr = event.isTonightTarget
     ? `${event.statusBadge} · ${event.timeHint}`
     : event.date.toLocaleString([], {
@@ -154,23 +162,26 @@ function renderInspector() {
       });
 
   const skyMatch = matchWeatherForDate(state.weather, event.date);
-  const metrics = [...event.metrics];
-  if (skyMatch) {
-    metrics.push({
-      label: "Forecast Sky",
-      value: `${skyMatch.label} (${skyMatch.pct}% clouds)`,
-    });
-  }
-
-  const metricsHtml = metrics
+  const metricsHtml = event.metrics
     .map(
       (m) => `
-      <div class="telemetry-cell">
+      <div class="telemetry-item">
         <span class="telemetry-label">${m.label}</span>
         <span class="telemetry-value">${m.value}</span>
       </div>`
     )
     .join("");
+
+  const skyBarHtml = skyMatch
+    ? `
+      <div class="sky-condition-bar">
+        <span class="telemetry-label">Forecast Sky</span>
+        <span class="sky-pill ${skyMatch.quality}">
+          <span class="sky-dot"></span>
+          ${skyMatch.label} · ${skyMatch.pct}% clouds
+        </span>
+      </div>`
+    : "";
 
   const icsButtonHtml = event.isTonightTarget
     ? ""
@@ -184,10 +195,14 @@ function renderInspector() {
       <span class="mono muted">${event.categoryLabel}</span>
     </div>
     <p class="inspector-kicker">${event.categoryLabel}</p>
-    <h2 class="inspector-title">${event.title}</h2>
+    <div class="inspector-title-row">
+      <h2 class="inspector-title">${titleMain}</h2>
+      ${titleBadge ? `<span class="title-badge mono">${titleBadge}</span>` : ""}
+    </div>
     <p class="inspector-datetime">${fullDateStr}</p>
 
-    <div class="telemetry-grid">${metricsHtml}</div>
+    <div class="telemetry-strip">${metricsHtml}</div>
+    ${skyBarHtml}
 
     <div id="sky-radar-mount"></div>
 
@@ -198,7 +213,12 @@ function renderInspector() {
 
   const radarMount = document.getElementById("sky-radar-mount");
   if (radarMount) {
-    activeRadar = mountSkyRadar(radarMount, event, state.location, skyMatch || state.weather?.current || null);
+    activeRadar = mountSkyRadar(
+      radarMount,
+      event,
+      state.location,
+      skyMatch || state.weather?.current || null
+    );
   }
 
   document.getElementById("mobile-back-btn")?.addEventListener("click", () => {
@@ -232,32 +252,39 @@ function renderList() {
   els.eventList.innerHTML = visible
     .map((event) => {
       const selectedClass = event.id === state.selectedId ? "selected" : "";
-      const sky = matchWeatherForDate(state.weather, event.date);
-      const skyHtml = sky
-        ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}% clouds</span>`
-        : "";
+      const { main: titleMain, badge: titleBadge } = splitTitleBadge(event.title);
 
       if (event.isTonightTarget) {
+        const cleanCategory = event.categoryLabel.replace(/^Tonight\s*·\s*/i, "");
         return `
           <article class="event-row ${selectedClass}" data-id="${event.id}" role="listitem">
             <div class="event-date-col">
-              <span class="tonight-status ${event.isUpNow ? "" : "later"}">${event.statusBadge}</span>
+              <span class="tonight-status ${event.isUpNow ? "is-live" : "later"}">
+                ${event.isUpNow ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${event.statusBadge}
+              </span>
               <span class="tonight-hint">${event.timeHint}</span>
             </div>
-            <div>
+            <div class="event-body-col">
               <div class="event-meta-line">
-                <span class="event-category">${event.categoryLabel}</span>
-                ${skyHtml}
+                <span class="event-category">${cleanCategory}</span>
               </div>
-              <h3 class="event-title">${event.title}</h3>
+              <div class="event-title-row">
+                <h3 class="event-title">${titleMain}</h3>
+                ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
+              </div>
               <p class="event-summary">${event.summary}</p>
             </div>
             <div class="event-actions">
-              <span class="mono muted" style="font-size:0.72rem;">${Math.round(event.azimuth)}° ${event.cardinal}</span>
+              <span class="bearing-pill mono">${Math.round(event.azimuth)}° ${event.cardinal}</span>
             </div>
           </article>
         `;
       }
+
+      const sky = matchWeatherForDate(state.weather, event.date);
+      const skyHtml = sky
+        ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}% clouds</span>`
+        : "";
 
       const dayStr = event.date.toLocaleDateString([], {
         month: "short",
@@ -276,12 +303,15 @@ function renderList() {
             <span class="event-time">${timeStr}</span>
             <span class="event-countdown">${formatCountdown(event.date, now)}</span>
           </div>
-          <div>
+          <div class="event-body-col">
             <div class="event-meta-line">
               <span class="event-category">${event.categoryLabel}</span>
               ${skyHtml}
             </div>
-            <h3 class="event-title">${event.title}</h3>
+            <div class="event-title-row">
+              <h3 class="event-title">${titleMain}</h3>
+              ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
+            </div>
             <p class="event-summary">${event.summary}</p>
           </div>
           <div class="event-actions">
@@ -395,11 +425,7 @@ els.locateMeBtn.addEventListener("click", async () => {
     state.location = loc;
     saveLocation(loc);
     els.searchPanel.hidden = true;
-    window.addEventListener("keydown", (e) => {
-  if (e.key === "Escape" && state.mobileSheetOpen) closeMobileInspector();
-});
-
-recomputeAndRender();
+    recomputeAndRender();
   } catch {
     els.searchPanel.hidden = false;
     els.searchInput.focus();
@@ -443,6 +469,10 @@ els.searchForm.addEventListener("submit", async (e) => {
   } catch {
     els.searchResults.innerHTML = `<li class="muted" style="padding:0.5rem 0;">City search unavailable right now.</li>`;
   }
+});
+
+window.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && state.mobileSheetOpen) closeMobileInspector();
 });
 
 recomputeAndRender();

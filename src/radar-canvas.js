@@ -6,8 +6,8 @@ const COLORS = {
   bg: "#0d1422",
   disc: "#121b2d",
   ringOuter: "#3c547d",
-  ringInner: "#233350",
-  crosshair: "#1e2c46",
+  ringInner: "rgba(255, 255, 255, 0.065)",
+  crosshair: "rgba(255, 255, 255, 0.055)",
   tick: "#314569",
   labelMuted: "#7e8fa9",
   labelLight: "#a7b4c9",
@@ -130,7 +130,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
         <div class="scrubber-top">
           <span class="mono muted">${isIss ? "PASS TIMELINE" : "LOCAL SKY ARC (±6H)"}</span>
           <div class="radar-controls">
-            <button type="button" class="scrubber-reset mono" id="radar-compass-btn">Live Compass</button>
+            <button type="button" class="scrubber-reset compass-btn mono" id="radar-compass-btn">Live Compass</button>
             <button type="button" class="scrubber-reset mono" id="radar-peak-btn">${isTonight && event.isUpNow ? "Now" : "Peak"}</button>
           </div>
         </div>
@@ -251,6 +251,15 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       ctx.lineWidth = 1;
       ctx.stroke();
     }
+
+    // Subtle radial dome depth
+    const domeGrad = ctx.createRadialGradient(cx, cy, radius * 0.08, cx, cy, radius);
+    domeGrad.addColorStop(0, "rgba(255, 255, 255, 0.035)");
+    domeGrad.addColorStop(1, "rgba(7, 11, 20, 0.42)");
+    ctx.beginPath();
+    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+    ctx.fillStyle = domeGrad;
+    ctx.fill();
 
     // Outer horizon ring (0°) — snaps to solid gold on Compass Lock
     ctx.beginPath();
