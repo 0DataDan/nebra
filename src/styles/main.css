@@ -1,16 +1,16 @@
 :root {
-  --bg-obsidian: #0b1110;
-  --bg-surface: #111917;
-  --bg-elevated: #16211e;
-  --border-hairline: #23332f;
-  --border-strong: #354c46;
+  --bg-obsidian: #0d1422;
+  --bg-surface: #121b2d;
+  --bg-elevated: #162136;
+  --border-hairline: #263654;
+  --border-strong: #3c547d;
 
-  --text-primary: #e8e4d9;
-  --text-secondary: #98a8a2;
-  --text-muted: #6c7d77;
+  --text-primary: #f1f4f9;
+  --text-secondary: #a7b4c9;
+  --text-muted: #7e8fa9;
 
-  --gold: #c7ad69;
-  --gold-dim: #8c7846;
+  --gold: #dbb96a;
+  --gold-dim: #9a8148;
   --verdigris: #4f7a6e;
 
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, sans-serif;
@@ -132,11 +132,11 @@ body {
 .action-btn.primary {
   border-color: var(--gold-dim);
   color: var(--gold);
-  background: rgba(199, 173, 105, 0.06);
+  background: rgba(219, 185, 106, 0.06);
 }
 
 .action-btn.primary:hover {
-  background: rgba(199, 173, 105, 0.14);
+  background: rgba(219, 185, 106, 0.14);
 }
 
 .action-btn.subtle {
@@ -637,7 +637,7 @@ body {
 .scrubber-reset.active {
   border-color: var(--gold);
   color: var(--gold);
-  background: rgba(199, 173, 105, 0.08);
+  background: rgba(219, 185, 106, 0.08);
 }
 
 .compass-guidance {
@@ -651,7 +651,7 @@ body {
 
 .compass-guidance.aligned {
   color: var(--gold);
-  background: rgba(199, 173, 105, 0.08);
+  background: rgba(219, 185, 106, 0.08);
 }
 
 /* v1.1: Tonight tab & scrollable filter bar on mobile */
@@ -879,4 +879,46 @@ body {
     padding: 0.42rem 0.75rem;
     font-size: 0.72rem;
   }
+}
+
+/* v1.2: Deep Midnight Slate surface separation & legibility polish */
+.topbar {
+  background: #111a2b;
+  border-bottom-color: #243452;
+}
+
+.inspector-column {
+  background: #111a2b;
+  border-left-color: #243452;
+}
+
+.event-row:hover {
+  background: rgba(30, 44, 70, 0.45);
+}
+
+.event-row.selected {
+  background: #17233a;
+  box-shadow: inset 2px 0 0 #dbb96a;
+}
+
+.telemetry-cell {
+  background: #162136;
+  border-color: #253654;
+}
+
+.radar-module {
+  background: #141e33;
+  border-color: #263756;
+}
+
+.sky-verdict.good {
+  color: #6ee7b7;
+}
+
+.sky-verdict.fair {
+  color: #dbb96a;
+}
+
+.sky-verdict.poor {
+  color: #94a3b8;
 }

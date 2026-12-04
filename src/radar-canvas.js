@@ -3,18 +3,18 @@ import { createCompassController, getAimGuidance } from "./compass.js";
 import { unlockLockAudio, playLockClick } from "./sound.js";
 
 const COLORS = {
-  bg: "#0b1110",
-  disc: "#0f1715",
-  ringOuter: "#354c46",
-  ringInner: "#1e2c28",
-  crosshair: "#1a2623",
-  tick: "#2c3f3a",
-  labelMuted: "#6c7d77",
-  labelLight: "#98a8a2",
-  gold: "#c7ad69",
-  goldDim: "#8c7846",
+  bg: "#0d1422",
+  disc: "#121b2d",
+  ringOuter: "#3c547d",
+  ringInner: "#233350",
+  crosshair: "#1e2c46",
+  tick: "#314569",
+  labelMuted: "#7e8fa9",
+  labelLight: "#a7b4c9",
+  gold: "#dbb96a",
+  goldDim: "#9a8148",
   verdigris: "#4f7a6e",
-  bone: "#e8e4d9",
+  bone: "#f1f4f9",
 };
 
 const DEG2RAD = Math.PI / 180;
@@ -264,7 +264,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       ctx.beginPath();
       ctx.moveTo(cx, cy);
       ctx.lineTo(cx, cy - radius);
-      ctx.strokeStyle = "rgba(199, 173, 105, 0.55)";
+      ctx.strokeStyle = "rgba(219, 185, 106, 0.55)";
       ctx.lineWidth = 1.25;
       ctx.stroke();
     }
@@ -381,7 +381,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
     ctx.beginPath();
     ctx.moveTo(cx, cy);
     ctx.lineTo(rimPos.x, rimPos.y);
-    ctx.strokeStyle = isAbove ? "rgba(199, 173, 105, 0.32)" : "rgba(108, 125, 119, 0.25)";
+    ctx.strokeStyle = isAbove ? "rgba(219, 185, 106, 0.32)" : "rgba(108, 125, 119, 0.25)";
     ctx.lineWidth = 1;
     ctx.stroke();
 
