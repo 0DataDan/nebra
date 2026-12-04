@@ -456,18 +456,7 @@ els.locateMeBtn.addEventListener("click", async () => {
     state.location = loc;
     saveLocation(loc);
     els.searchPanel.hidden = true;
-    els.nightModeBtn?.addEventListener("click", () => {
-  const isNight = document.documentElement.dataset.theme === "night";
-  applyNightVision(!isNight);
-});
-
-try {
-  if (localStorage.getItem(NIGHT_STORAGE_KEY) === "1") {
-    applyNightVision(true);
-  }
-} catch {}
-
-recomputeAndRender();
+    recomputeAndRender();
   } catch {
     els.searchPanel.hidden = false;
     els.searchInput.focus();
@@ -516,5 +505,16 @@ els.searchForm.addEventListener("submit", async (e) => {
 window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.mobileSheetOpen) closeMobileInspector();
 });
+
+els.nightModeBtn?.addEventListener("click", () => {
+  const isNight = document.documentElement.dataset.theme === "night";
+  applyNightVision(!isNight);
+});
+
+try {
+  if (localStorage.getItem(NIGHT_STORAGE_KEY) === "1") {
+    applyNightVision(true);
+  }
+} catch {}
 
 recomputeAndRender();

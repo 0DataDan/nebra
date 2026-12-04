@@ -1555,3 +1555,9 @@ html[data-theme="night"] .mobile-sheet-bar,
 html[data-theme="night"] .inspector-column.mobile-open {
   background: #080202;
 }
+
+/* Prevent long telemetry values like "Waning Crescent" from truncating */
+.telemetry-value {
+  white-space: normal;
+  line-height: 1.25;
+}
