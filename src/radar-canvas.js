@@ -116,7 +116,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
         <div class="scrubber-header">
           <span class="mono muted">${isIss ? "PASS TRAJECTORY" : "LOCAL SKY ARC (±6H)"}</span>
           <div class="scrubber-controls">
-            <button type="button" class="scrubber-reset compass-btn mono" id="radar-compass-btn">Live Compass</button>
+            <button type="button" class="scrubber-reset compass-btn mono" id="radar-compass-btn" title="Use your phone compass to aim at this target">Live Compass</button>
             <button type="button" class="scrubber-reset mono" id="radar-peak-btn">${isTonight && event.isUpNow ? "Now" : "Peak"}</button>
           </div>
         </div>
@@ -134,6 +134,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
         </div>
       </div>
 
+      <p class="compass-hint" id="radar-hint">Tap <strong>Live Compass</strong> on mobile to aim your phone directly at this target.</p>
       <div class="compass-guidance mono" id="radar-guidance" hidden></div>
     </div>
   `;
@@ -149,6 +150,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
   const peakBtn = container.querySelector("#radar-peak-btn");
   const compassBtn = container.querySelector("#radar-compass-btn");
   const guidanceEl = container.querySelector("#radar-guidance");
+  const hintEl = container.querySelector("#radar-hint");
 
   function projectPoint(azimuth, altitude, cx, cy, radius) {
     const clampedAlt = Math.max(0, Math.min(90, altitude));
@@ -463,6 +465,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       compassBtn.classList.remove("active");
       compassBtn.textContent = "Live Compass";
       guidanceEl.hidden = true;
+      if (hintEl) hintEl.hidden = false;
       radarModule.classList.remove("locked", "closing");
       draw();
       return;
@@ -474,6 +477,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
       compassActive = true;
       compassBtn.classList.add("active");
       compassBtn.textContent = "Stop Compass";
+      if (hintEl) hintEl.hidden = true;
       guidanceEl.hidden = false;
       guidanceEl.className = "compass-guidance mono";
       guidanceEl.textContent = "CALIBRATING SENSORS...";

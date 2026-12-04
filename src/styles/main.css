@@ -1403,3 +1403,428 @@ body {
   border-color: rgba(219, 185, 106, 0.45);
   color: var(--gold);
 }
+
+/* ============================================================
+   v1.5 Pass 1 + Pass 2: Information Hierarchy, Compact Header,
+   Chronological Tonight Groups, Redesigned Cards & Radar Polish
+   ============================================================ */
+
+/* 1. Collapsed Header (hide coordinates & timezone noise from main chrome) */
+#location-coords,
+#tz-readout,
+.ledger-meta,
+#sky-now-readout {
+  display: none !important;
+}
+
+.topbar {
+  padding: 0.72rem 1.25rem;
+}
+
+.location-bar {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  flex-wrap: nowrap;
+}
+
+.location-button {
+  padding: 0.42rem 0.78rem;
+  font-size: 0.84rem;
+  white-space: nowrap;
+  max-width: 220px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.locate-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.locate-icon-btn.is-locating {
+  border-color: var(--gold);
+  color: var(--gold);
+}
+
+.drawer-coords {
+  font-size: 0.72rem;
+  margin: 0 0 0.65rem;
+}
+
+/* 2. Upcoming Sub-Filter Bar with subtle right-edge fade */
+.subfilter-bar {
+  position: relative;
+  border-bottom: 1px solid var(--line-subtle);
+  background: var(--surface-canvas);
+}
+
+.subfilter-bar::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  background: linear-gradient(90deg, transparent, var(--surface-canvas));
+  pointer-events: none;
+}
+
+.subfilter-track {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  overflow-x: auto;
+  scrollbar-width: none;
+  padding: 0.55rem 1.25rem;
+}
+
+.subfilter-track::-webkit-scrollbar {
+  display: none;
+}
+
+.subfilter-pill {
+  flex: 0 0 auto;
+  font-size: 0.69rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 0.34rem 0.72rem;
+  border-radius: 999px;
+  border: 1px solid var(--line-subtle);
+  background: transparent;
+  color: #8b9bb4;
+  cursor: pointer;
+  transition: background 140ms ease, color 140ms ease, border-color 140ms ease;
+}
+
+.subfilter-pill:hover {
+  color: #e2e8f0;
+  border-color: var(--line-medium);
+}
+
+.subfilter-pill.active {
+  background: rgba(219, 185, 106, 0.16);
+  border-color: rgba(219, 185, 106, 0.5);
+  color: var(--gold);
+}
+
+/* 3. Sky Verdict Banner at the top of Tonight */
+.sky-verdict-banner {
+  padding: 0.85rem 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-subtle);
+  background: var(--surface-card);
+  margin-bottom: 0.6rem;
+}
+
+.sky-verdict-banner.good {
+  border-color: rgba(52, 211, 153, 0.32);
+  background: rgba(52, 211, 153, 0.06);
+}
+.sky-verdict-banner.good .sky-dot {
+  background: #34d399;
+}
+.sky-verdict-banner.good .verdict-headline {
+  color: #6ee7b7;
+}
+
+.sky-verdict-banner.fair {
+  border-color: rgba(219, 185, 106, 0.32);
+  background: rgba(219, 185, 106, 0.06);
+}
+.sky-verdict-banner.fair .sky-dot {
+  background: var(--gold);
+}
+.sky-verdict-banner.fair .verdict-headline {
+  color: var(--gold);
+}
+
+.sky-verdict-banner.poor {
+  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(148, 163, 184, 0.06);
+}
+.sky-verdict-banner.poor .sky-dot {
+  background: #94a3b8;
+}
+.sky-verdict-banner.poor .verdict-headline {
+  color: #cbd5e1;
+}
+
+.verdict-top {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  margin-bottom: 0.28rem;
+}
+
+.verdict-headline {
+  font-size: 0.74rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.verdict-detail {
+  margin: 0;
+  font-size: 0.84rem;
+  color: #a6b6cc;
+  line-height: 1.45;
+}
+
+/* 4. Chronological Time-of-Night Groups */
+.time-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3rem;
+  margin-top: 0.45rem;
+}
+
+.time-group-heading {
+  font-size: 0.67rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #7d90ad;
+  margin: 0.35rem 0 0.15rem 0.25rem;
+}
+
+.time-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 0.32rem;
+}
+
+/* 5. Redesigned Compact Cards */
+.event-row {
+  grid-template-columns: 96px minmax(0, 1fr);
+  gap: 0.9rem;
+  align-items: start;
+}
+
+.event-row.is-obscured {
+  opacity: 0.68;
+}
+
+.event-row.is-obscured:hover {
+  opacity: 0.95;
+}
+
+.event-date-col {
+  display: flex;
+  flex-direction: column;
+  gap: 0.18rem;
+}
+
+.tonight-status,
+.event-day,
+.event-time,
+.event-countdown {
+  white-space: nowrap;
+}
+
+.event-top-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.tonight-row .event-title-row {
+  margin: 0 0 0.22rem;
+}
+
+.event-summary.clamped {
+  display: -webkit-box;
+  -webkit-line-clamp: 1;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+}
+
+.direction-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.34rem;
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #e6ecf5;
+  background: rgba(219, 185, 106, 0.12);
+  border: 1px solid rgba(219, 185, 106, 0.3);
+  padding: 0.2rem 0.52rem;
+  border-radius: 999px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.dir-arrow {
+  color: var(--gold);
+  flex-shrink: 0;
+}
+
+.remind-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  color: #c5d1e3;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid var(--line-medium);
+  border-radius: 999px;
+  padding: 0.24rem 0.58rem;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease;
+}
+
+.remind-btn:hover {
+  background: rgba(219, 185, 106, 0.16);
+  border-color: rgba(219, 185, 106, 0.5);
+  color: var(--gold);
+}
+
+.remind-primary-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.48rem;
+}
+
+/* 6. Pass 2: Full-Width Radar Scrubber & Clear Controls */
+.radar-scrubber {
+  width: 100%;
+}
+
+.radar-scrubber input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 0.65rem 0 0.45rem;
+  height: 5px;
+}
+
+.radar-scrubber input[type="range"]::-webkit-slider-thumb {
+  width: 18px;
+  height: 18px;
+}
+
+.radar-scrubber input[type="range"]::-moz-range-thumb {
+  width: 18px;
+  height: 18px;
+}
+
+.scrubber-bounds {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.compass-hint {
+  margin: 0.7rem 0 0;
+  font-size: 0.76rem;
+  color: #8b9bb4;
+  text-align: center;
+}
+
+.compass-hint strong {
+  color: #d6e0ee;
+  font-weight: 500;
+}
+
+/* 7. Mobile Fixes: Remove Stuck Highlight, 44px Touch Targets, Forecast Sky Above Radar */
+@media (max-width: 900px) {
+  .topbar {
+    padding: 0.6rem 0.9rem;
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+  }
+
+  .location-bar {
+    width: auto;
+    justify-content: flex-end;
+  }
+
+  .location-button {
+    max-width: 155px;
+    padding: 0.42rem 0.65rem;
+    font-size: 0.8rem;
+  }
+
+  .locate-icon-btn {
+    width: 38px;
+    height: 38px;
+  }
+
+  .ledger-header {
+    padding: 0 0.9rem;
+  }
+
+  .subfilter-track {
+    padding: 0.5rem 0.9rem;
+  }
+
+  /* Prevent arbitrary "stuck highlight" on mobile list */
+  .event-row.selected {
+    background: transparent;
+    border-color: transparent;
+    border-bottom-color: var(--line-subtle);
+  }
+
+  .event-row {
+    grid-template-columns: 82px minmax(0, 1fr);
+    gap: 0.75rem;
+    padding: 0.85rem 0.65rem;
+  }
+
+  /* Move Forecast Sky bar ABOVE the Sky Radar on mobile */
+  .sky-condition-bar {
+    order: 3;
+    margin-bottom: 0.85rem;
+  }
+
+  #sky-radar-mount {
+    order: 4;
+  }
+
+  .telemetry-strip {
+    order: 5;
+  }
+
+  .inspector-notes {
+    order: 6;
+  }
+
+  #inspector-ics-btn {
+    order: 7;
+  }
+
+  /* 44px minimum touch targets on mobile radar controls */
+  .scrubber-controls {
+    display: flex;
+    gap: 0.45rem;
+  }
+
+  .scrubber-reset {
+    min-height: 44px;
+    padding: 0 0.9rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 0.74rem;
+  }
+
+  .radar-scrubber input[type="range"]::-webkit-slider-thumb {
+    width: 22px;
+    height: 22px;
+  }
+
+  .radar-scrubber input[type="range"]::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+  }
+}

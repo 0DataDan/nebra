@@ -7,16 +7,20 @@ import {
   searchCities,
 } from "./location.js";
 import { buildUpcomingEvents } from "./astro-events.js";
-import { buildTonightTargets, buildMeteorShowers } from "./tonight.js";
+import { buildTonightTargets, buildMeteorShowers, classifyNightBucket } from "./tonight.js";
 import { downloadEventIcs } from "./ics-export.js";
 import { fetchSkyConditions, matchWeatherForDate } from "./weather.js";
 import { fetchIssTle, computeVisibleIssPasses } from "./iss-passes.js";
 import { mountSkyRadar } from "./radar-canvas.js";
 import { renderEventCue } from "./sky-icons.js";
 
+const CALENDAR_ICON = `<svg class="btn-icon" width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3.2" width="12" height="10.8" rx="2"/><path d="M5 1.8v2.6M11 1.8v2.6M2 6.8h12"/></svg>`;
+const LOCATE_ICON = `<svg class="btn-icon" width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="10" cy="10" r="5.5"/><circle cx="10" cy="10" r="1.6" fill="currentColor" stroke="none"/><path d="M10 1.8v2.4M10 15.8v2.4M1.8 10h2.4M15.8 10h2.4"/></svg>`;
+
 const state = {
   location: loadSavedLocation(),
-  filter: "tonight",
+  primaryTab: "tonight",
+  upcomingSubfilter: "all",
   tonightTargets: [],
   astroEvents: [],
   showerEvents: [],
@@ -43,11 +47,107 @@ const els = {
   eventList: document.getElementById("event-list"),
   inspectorColumn: document.querySelector(".inspector-column"),
   inspector: document.getElementById("inspector-content"),
-  tabs: document.querySelectorAll(".tab"),
+  filterTabsWrap: document.querySelector(".filter-tabs"),
+  ledgerHeader: document.querySelector(".ledger-header"),
 };
+
+// Capture existing category filters from DOM before collapsing top tabs into Tonight + Upcoming
+const discoveredSubfilters = [...document.querySelectorAll(".tab")]
+  .map((t) => ({ id: t.dataset.filter, label: t.textContent.trim() }))
+  .filter((t) => t.id && t.id !== "tonight" && t.id !== "upcoming");
+
+const UPCOMING_SUBFILTERS = [
+  { id: "all", label: "All" },
+  ...(discoveredSubfilters.length
+    ? discoveredSubfilters
+    : [
+        { id: "iss", label: "ISS" },
+        { id: "shower", label: "Showers" },
+        { id: "moon", label: "Moon" },
+        { id: "season", label: "Seasons" },
+        { id: "eclipse", label: "Eclipses" },
+      ]),
+];
 
 let loadGeneration = 0;
 let activeRadar = null;
+let drawerCoordsEl = null;
+let subfilterBarEl = null;
+
+function initChrome() {
+  // Replace text "Locate" with clean crosshair icon button
+  if (els.locateMeBtn) {
+    els.locateMeBtn.innerHTML = LOCATE_ICON;
+    els.locateMeBtn.setAttribute("aria-label", "Use my current location");
+    els.locateMeBtn.setAttribute("title", "Use my current location");
+    els.locateMeBtn.classList.add("locate-icon-btn");
+  }
+
+  // Show coordinates cleanly inside the location drawer when opened
+  if (els.searchPanel && !document.getElementById("drawer-coords-note")) {
+    drawerCoordsEl = document.createElement("p");
+    drawerCoordsEl.id = "drawer-coords-note";
+    drawerCoordsEl.className = "drawer-coords mono muted";
+    els.searchPanel.insertBefore(drawerCoordsEl, els.searchPanel.firstChild);
+  }
+
+  // Collapse top nav to 2 clear primary tabs: Tonight & Upcoming
+  if (els.filterTabsWrap) {
+    els.filterTabsWrap.innerHTML = `
+      <button class="tab active" data-primary="tonight" type="button">Tonight</button>
+      <button class="tab" data-primary="upcoming" type="button">Upcoming</button>
+    `;
+    els.filterTabsWrap.querySelectorAll(".tab").forEach((tab) => {
+      tab.addEventListener("click", () => {
+        els.filterTabsWrap.querySelectorAll(".tab").forEach((t) => t.classList.remove("active"));
+        tab.classList.add("active");
+        state.primaryTab = tab.dataset.primary;
+        closeMobileInspector();
+        renderSubfilterBar();
+        renderList();
+        renderInspector();
+      });
+    });
+  }
+
+  // Create sub-filter pill bar for Upcoming
+  if (els.ledgerHeader && !document.getElementById("upcoming-subfilters")) {
+    subfilterBarEl = document.createElement("div");
+    subfilterBarEl.id = "upcoming-subfilters";
+    subfilterBarEl.className = "subfilter-bar";
+    subfilterBarEl.hidden = true;
+    els.ledgerHeader.insertAdjacentElement("afterend", subfilterBarEl);
+  }
+}
+
+function renderSubfilterBar() {
+  if (!subfilterBarEl) return;
+  const show = state.primaryTab === "upcoming";
+  subfilterBarEl.hidden = !show;
+  if (!show) return;
+
+  subfilterBarEl.innerHTML = `
+    <div class="subfilter-track">
+      ${UPCOMING_SUBFILTERS.map(
+        (f) => `
+        <button
+          type="button"
+          class="subfilter-pill mono ${state.upcomingSubfilter === f.id ? "active" : ""}"
+          data-subfilter="${f.id}"
+        >${f.label}</button>`
+      ).join("")}
+    </div>
+  `;
+
+  subfilterBarEl.querySelectorAll(".subfilter-pill").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.upcomingSubfilter = btn.dataset.subfilter;
+      renderSubfilterBar();
+      renderList();
+      renderInspector();
+    });
+  });
+}
 
 function splitTitleBadge(title) {
   const m = title.match(/^(.+?)\s*\(([^)]+)\)$/);
@@ -82,6 +182,105 @@ function formatCountdown(targetDate, now = new Date()) {
   return `In ${totalHours}h ${mins}m`;
 }
 
+function formatHourShort(date) {
+  return date.toLocaleTimeString([], { hour: "numeric" });
+}
+
+function findNextClearWindow(weather, now = new Date()) {
+  if (!weather) return null;
+  const start = new Date(now);
+  start.setMinutes(0, 0, 0);
+
+  let runStart = null;
+  let runEnd = null;
+  let bestSingle = null;
+
+  for (let h = 1; h <= 72; h++) {
+    const d = new Date(start.getTime() + h * 3600000);
+    const hr = d.getHours();
+    const isNightHour = hr >= 18 || hr <= 6;
+    if (!isNightHour) {
+      if (runStart) break;
+      continue;
+    }
+
+    const sky = matchWeatherForDate(weather, d);
+    if (!sky) continue;
+
+    if (!bestSingle || sky.pct < bestSingle.pct) {
+      bestSingle = { date: d, pct: sky.pct };
+    }
+
+    if (sky.pct <= 25) {
+      if (!runStart) runStart = d;
+      runEnd = new Date(d.getTime() + 3600000);
+    } else if (runStart) {
+      break;
+    }
+  }
+
+  if (runStart && runEnd) {
+    const dayLabel =
+      runStart.toDateString() === now.toDateString()
+        ? "Tonight"
+        : runStart.toLocaleDateString([], { weekday: "short" });
+    return `Clearest window: ${dayLabel} ${formatHourShort(runStart)} – ${formatHourShort(runEnd)}`;
+  }
+
+  if (bestSingle && bestSingle.pct <= 55) {
+    const dayLabel =
+      bestSingle.date.toDateString() === now.toDateString()
+        ? "Tonight"
+        : bestSingle.date.toLocaleDateString([], { weekday: "short" });
+    return `Best break: ${dayLabel} around ${formatHourShort(bestSingle.date)} (${bestSingle.pct}% clouds)`;
+  }
+
+  return "Heavy cloud cover expected over the next 48 hours.";
+}
+
+function buildVerdictBannerHtml(now = new Date()) {
+  const cur = state.weather?.current;
+  if (!cur) return "";
+
+  const clearWindow = cur.quality === "good" ? null : findNextClearWindow(state.weather, now);
+
+  let headline = "";
+  let detail = "";
+  if (cur.quality === "good") {
+    headline = `Clear Skies · ${cur.pct}% Clouds`;
+    detail = "Great viewing conditions tonight. Tap any target below to aim with the Sky Radar.";
+  } else if (cur.quality === "fair") {
+    headline = `Partly Cloudy · ${cur.pct}% Clouds`;
+    detail = clearWindow || "Patchy clouds—bright planets and the Moon will be easiest to spot.";
+  } else {
+    headline = `Overcast · ${cur.pct}% Clouds`;
+    detail = `Poor viewing right now. ${clearWindow || ""}`.trim();
+  }
+
+  return `
+    <section class="sky-verdict-banner ${cur.quality}" aria-label="Tonight's sky conditions">
+      <div class="verdict-top">
+        <span class="sky-dot" aria-hidden="true"></span>
+        <strong class="verdict-headline mono">${headline}</strong>
+      </div>
+      <p class="verdict-detail">${detail}</p>
+    </section>
+  `;
+}
+
+function renderDirectionPill(azimuth, altitude, cardinal) {
+  const rot = Math.round(azimuth);
+  const altStr = altitude >= 0 ? `${Math.round(altitude)}°` : "Low";
+  return `
+    <span class="direction-pill mono" title="Look ${cardinal} at ${altStr} elevation">
+      <svg class="dir-arrow" width="11" height="11" viewBox="0 0 12 12" style="transform: rotate(${rot}deg)" aria-hidden="true">
+        <path d="M6 1.2L9.4 9.8L6 7.8L2.6 9.8L6 1.2Z" fill="currentColor"/>
+      </svg>
+      <span>${cardinal} · ${altStr}</span>
+    </span>
+  `;
+}
+
 function getAllCalendarEvents() {
   return [...state.astroEvents, ...state.showerEvents, ...state.issEvents].sort(
     (a, b) => a.date - b.date
@@ -90,20 +289,42 @@ function getAllCalendarEvents() {
 
 function getTonightFeed(now = new Date()) {
   const horizonMs = 16 * 3600000;
-  const tonightIss = state.issEvents.filter(
-    (e) => e.date.getTime() >= now.getTime() - 10 * 60000 && e.date.getTime() <= now.getTime() + horizonMs
-  );
-  const activeShowers = state.showerEvents.filter(
-    (e) => Math.abs(e.date.getTime() - now.getTime()) <= 36 * 3600000
-  );
+  const tonightIss = state.issEvents
+    .filter(
+      (e) => e.date.getTime() >= now.getTime() - 10 * 60000 && e.date.getTime() <= now.getTime() + horizonMs
+    )
+    .map((e) => ({
+      ...e,
+      isTonightTarget: true,
+      isUpNow: Math.abs(e.date.getTime() - now.getTime()) <= 6 * 60000,
+      timeBucket: classifyNightBucket(e.date, Math.abs(e.date.getTime() - now.getTime()) <= 6 * 60000),
+      sortTime: e.date.getTime(),
+      statusBadge: e.date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }),
+      timeHint: "ISS Flyover",
+      sortPriority: 1,
+    }));
+
+  const activeShowers = state.showerEvents
+    .filter((e) => Math.abs(e.date.getTime() - now.getTime()) <= 36 * 3600000)
+    .map((e) => ({
+      ...e,
+      isTonightTarget: true,
+      isUpNow: false,
+      timeBucket: "late",
+      sortTime: e.date.getTime(),
+      statusBadge: "2:00 AM",
+      timeHint: "Shower Peak",
+      sortPriority: 2,
+    }));
+
   return [...tonightIss, ...activeShowers, ...state.tonightTargets];
 }
 
 function getFilteredEvents() {
-  if (state.filter === "tonight") return getTonightFeed();
+  if (state.primaryTab === "tonight") return getTonightFeed();
   const calendar = getAllCalendarEvents();
-  if (state.filter === "upcoming") return calendar;
-  return calendar.filter((e) => e.category === state.filter);
+  if (state.upcomingSubfilter === "all") return calendar;
+  return calendar.filter((e) => e.category === state.upcomingSubfilter);
 }
 
 function findEventById(id) {
@@ -115,17 +336,21 @@ function findEventById(id) {
 
 function renderLocationHeader() {
   els.locationLabel.textContent = state.location.name;
-  els.locationCoords.textContent = formatCoords(state.location.lat, state.location.lon);
-  const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local Time";
-  els.tzReadout.textContent = tz;
-
-  if (state.weather?.current) {
-    els.skyNowReadout.textContent = `SKY ${state.weather.current.pct}% CLOUDS · ${state.weather.current.label.toUpperCase()}`;
-  } else {
-    els.skyNowReadout.textContent = "";
+  const coordsText = formatCoords(state.location.lat, state.location.lon);
+  if (els.locationCoords) els.locationCoords.textContent = coordsText;
+  if (drawerCoordsEl) {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local Time";
+    drawerCoordsEl.textContent = `Current: ${state.location.name} · ${coordsText} · ${tz}`;
   }
-
-  els.feedStatus.textContent = state.issStatus;
+  if (els.tzReadout) {
+    els.tzReadout.textContent = Intl.DateTimeFormat().resolvedOptions().timeZone || "Local Time";
+  }
+  if (els.skyNowReadout) {
+    els.skyNowReadout.textContent = state.weather?.current
+      ? `SKY ${state.weather.current.pct}% CLOUDS · ${state.weather.current.label.toUpperCase()}`
+      : "";
+  }
+  if (els.feedStatus) els.feedStatus.textContent = state.issStatus;
 }
 
 function renderInspector() {
@@ -139,7 +364,7 @@ function renderInspector() {
 
   if (!event) {
     const emptyMsg =
-      state.filter === "iss"
+      state.upcomingSubfilter === "iss"
         ? "No visible ISS passes over this location in the next 7 days. Orbital geometry shifts every few weeks."
         : "No upcoming events in this category.";
     els.inspector.innerHTML = `<p class="muted">${emptyMsg}</p>`;
@@ -152,7 +377,7 @@ function renderInspector() {
   const titleBadge = event.inspectorBadge || parsedBadge;
 
   const fullDateStr = event.isTonightTarget
-    ? `${event.statusBadge} · ${event.timeHint}`
+    ? `${event.statusBadge}${event.timeHint ? ` · ${event.timeHint}` : ""}`
     : event.date.toLocaleString([], {
         weekday: "long",
         month: "long",
@@ -163,7 +388,7 @@ function renderInspector() {
         timeZoneName: "short",
       });
 
-  const skyMatch = matchWeatherForDate(state.weather, event.date);
+  const skyMatch = matchWeatherForDate(state.weather, event.date) || state.weather?.current || null;
   const metricsHtml = event.metrics
     .map(
       (m) => `
@@ -187,8 +412,9 @@ function renderInspector() {
 
   const icsButtonHtml = event.isTonightTarget
     ? ""
-    : `<button id="inspector-ics-btn" class="action-btn primary" type="button">
-         Add to Calendar (.ics)
+    : `<button id="inspector-ics-btn" class="action-btn primary remind-primary-btn" type="button">
+         ${CALENDAR_ICON}
+         <span>Add Reminder</span>
        </button>`;
 
   els.inspector.innerHTML = `
@@ -216,12 +442,7 @@ function renderInspector() {
 
   const radarMount = document.getElementById("sky-radar-mount");
   if (radarMount) {
-    activeRadar = mountSkyRadar(
-      radarMount,
-      event,
-      state.location,
-      skyMatch || state.weather?.current || null
-    );
+    activeRadar = mountSkyRadar(radarMount, event, state.location, skyMatch);
   }
 
   document.getElementById("mobile-back-btn")?.addEventListener("click", () => {
@@ -233,13 +454,43 @@ function renderInspector() {
   });
 }
 
+function renderTonightRow(event, isObscured) {
+  const selectedClass = event.id === state.selectedId ? "selected" : "";
+  const obscuredClass = isObscured ? "is-obscured" : "";
+  const { main: titleMain, badge: parsedBadge } = splitTitleBadge(event.title);
+  const titleBadge = event.listBadge || parsedBadge;
+  const cleanCategory = event.categoryLabel.replace(/^Tonight\s*·\s*/i, "");
+
+  return `
+    <article class="event-row tonight-row ${selectedClass} ${obscuredClass}" data-id="${event.id}" role="listitem">
+      <div class="event-date-col">
+        <span class="tonight-status ${event.isUpNow ? "is-live" : "later"}">
+          ${event.isUpNow ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${event.statusBadge}
+        </span>
+        <span class="tonight-hint">${event.timeHint || ""}</span>
+      </div>
+      <div class="event-body-col">
+        <div class="event-top-line">
+          <div class="event-title-row">
+            ${renderEventCue(event, 16)}
+            <h3 class="event-title">${titleMain}</h3>
+            ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
+          </div>
+          ${renderDirectionPill(event.azimuth, event.altitude, event.cardinal)}
+        </div>
+        <p class="event-summary clamped">${cleanCategory} · ${event.summary}</p>
+      </div>
+    </article>
+  `;
+}
+
 function renderList() {
   const visible = getFilteredEvents();
   const now = new Date();
 
   if (!visible.length) {
     const emptyMsg =
-      state.filter === "iss"
+      state.upcomingSubfilter === "iss"
         ? state.issStatus === "SYNCING ISS..."
           ? "Calculating visible ISS passes for your coordinates..."
           : "No visible ISS passes (≥15° elevation in dark skies) over this location in the next 7 days."
@@ -252,83 +503,91 @@ function renderList() {
     state.selectedId = visible[0]?.id || null;
   }
 
-  els.eventList.innerHTML = visible
-    .map((event) => {
-      const selectedClass = event.id === state.selectedId ? "selected" : "";
-      const { main: titleMain, badge: parsedBadge } = splitTitleBadge(event.title);
-      const titleBadge = event.listBadge || parsedBadge;
+  if (state.primaryTab === "tonight") {
+    const isOvercast = state.weather?.current?.quality === "poor";
+    const buckets = [
+      { key: "now", label: "Up Now", items: [] },
+      { key: "evening", label: "Evening", items: [] },
+      { key: "late", label: "Late Night", items: [] },
+      { key: "predawn", label: "Pre-Dawn", items: [] },
+    ];
 
-      if (event.isTonightTarget) {
-        const cleanCategory = event.categoryLabel.replace(/^Tonight\s*·\s*/i, "");
+    visible.forEach((ev) => {
+      const targetBucket = buckets.find((b) => b.key === (ev.timeBucket || "evening")) || buckets[1];
+      targetBucket.items.push(ev);
+    });
+
+    buckets[0].items.sort((a, b) => (a.sortPriority || 99) - (b.sortPriority || 99));
+    for (let i = 1; i < buckets.length; i++) {
+      buckets[i].items.sort(
+        (a, b) => (a.sortTime || 0) - (b.sortTime || 0) || (a.sortPriority || 99) - (b.sortPriority || 99)
+      );
+    }
+
+    const groupsHtml = buckets
+      .filter((b) => b.items.length > 0)
+      .map(
+        (b) => `
+        <div class="time-group">
+          <h3 class="time-group-heading mono">${b.label}</h3>
+          <div class="time-group-items">
+            ${b.items.map((ev) => renderTonightRow(ev, isOvercast)).join("")}
+          </div>
+        </div>`
+      )
+      .join("");
+
+    els.eventList.innerHTML = `${buildVerdictBannerHtml(now)}${groupsHtml}`;
+  } else {
+    els.eventList.innerHTML = visible
+      .map((event) => {
+        const selectedClass = event.id === state.selectedId ? "selected" : "";
+        const { main: titleMain, badge: parsedBadge } = splitTitleBadge(event.title);
+        const titleBadge = event.listBadge || parsedBadge;
+        const sky = matchWeatherForDate(state.weather, event.date);
+        const skyHtml = sky
+          ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}%</span>`
+          : "";
+
+        const dayStr = event.date.toLocaleDateString([], {
+          month: "short",
+          day: "numeric",
+          year: event.date.getFullYear() !== now.getFullYear() ? "2-digit" : undefined,
+        });
+        const timeStr = event.date.toLocaleTimeString([], {
+          hour: "numeric",
+          minute: "2-digit",
+        });
+
         return `
-          <article class="event-row ${selectedClass}" data-id="${event.id}" role="listitem">
+          <article class="event-row upcoming-row ${selectedClass}" data-id="${event.id}" role="listitem">
             <div class="event-date-col">
-              <span class="tonight-status ${event.isUpNow ? "is-live" : "later"}">
-                ${event.isUpNow ? '<span class="live-dot" aria-hidden="true"></span>' : ""}${event.statusBadge}
-              </span>
-              <span class="tonight-hint">${event.timeHint}</span>
+              <span class="event-day">${dayStr}</span>
+              <span class="event-time">${timeStr}</span>
+              <span class="event-countdown">${formatCountdown(event.date, now)}</span>
             </div>
             <div class="event-body-col">
-              <div class="event-meta-line">
-                <span class="event-category">${cleanCategory}</span>
+              <div class="event-top-line">
+                <div class="event-meta-line">
+                  <span class="event-category">${event.categoryLabel}</span>
+                  ${skyHtml}
+                </div>
+                <button class="remind-btn ics-btn mono" data-id="${event.id}" type="button" title="Add calendar reminder">
+                  ${CALENDAR_ICON}<span>Remind</span>
+                </button>
               </div>
               <div class="event-title-row">
                 ${renderEventCue(event, 16)}
                 <h3 class="event-title">${titleMain}</h3>
                 ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
               </div>
-              <p class="event-summary">${event.summary}</p>
-            </div>
-            <div class="event-actions">
-              <span class="bearing-pill mono">Look ${event.cardinal}</span>
+              <p class="event-summary clamped">${event.summary}</p>
             </div>
           </article>
         `;
-      }
-
-      const sky = matchWeatherForDate(state.weather, event.date);
-      const skyHtml = sky
-        ? `<span class="sky-verdict ${sky.quality}">${sky.label} · ${sky.pct}% clouds</span>`
-        : "";
-
-      const dayStr = event.date.toLocaleDateString([], {
-        month: "short",
-        day: "numeric",
-        year: event.date.getFullYear() !== now.getFullYear() ? "numeric" : undefined,
-      });
-      const timeStr = event.date.toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-      });
-
-      return `
-        <article class="event-row ${selectedClass}" data-id="${event.id}" role="listitem">
-          <div class="event-date-col">
-            <span class="event-day">${dayStr}</span>
-            <span class="event-time">${timeStr}</span>
-            <span class="event-countdown">${formatCountdown(event.date, now)}</span>
-          </div>
-          <div class="event-body-col">
-            <div class="event-meta-line">
-              <span class="event-category">${event.categoryLabel}</span>
-              ${skyHtml}
-            </div>
-            <div class="event-title-row">
-              ${renderEventCue(event, 16)}
-              <h3 class="event-title">${titleMain}</h3>
-              ${titleBadge ? `<span class="row-badge mono">${titleBadge}</span>` : ""}
-            </div>
-            <p class="event-summary">${event.summary}</p>
-          </div>
-          <div class="event-actions">
-            <button class="action-btn subtle ics-btn" data-id="${event.id}" type="button">
-              + .ics
-            </button>
-          </div>
-        </article>
-      `;
-    })
-    .join("");
+      })
+      .join("");
+  }
 
   els.eventList.querySelectorAll(".event-row").forEach((row) => {
     row.addEventListener("click", (e) => {
@@ -397,22 +656,11 @@ function recomputeAndRender() {
   state.showerEvents = buildMeteorShowers(state.location, now);
 
   renderLocationHeader();
+  renderSubfilterBar();
   renderList();
   renderInspector();
   loadLiveFeeds(gen);
 }
-
-// Filter tabs
-els.tabs.forEach((tab) => {
-  tab.addEventListener("click", () => {
-    els.tabs.forEach((t) => t.classList.remove("active"));
-    tab.classList.add("active");
-    state.filter = tab.dataset.filter;
-    closeMobileInspector();
-    renderList();
-    renderInspector();
-  });
-});
 
 // Location drawer controls
 els.locationTrigger.addEventListener("click", () => {
@@ -425,19 +673,18 @@ els.closeSearchBtn.addEventListener("click", () => {
 });
 
 els.locateMeBtn.addEventListener("click", async () => {
-  els.locateMeBtn.textContent = "Locating...";
+  els.locateMeBtn.classList.add("is-locating");
   try {
     const loc = await requestBrowserLocation();
     state.location = loc;
     saveLocation(loc);
     els.searchPanel.hidden = true;
-    delete document.documentElement.dataset.theme;
-recomputeAndRender();
+    recomputeAndRender();
   } catch {
     els.searchPanel.hidden = false;
     els.searchInput.focus();
   } finally {
-    els.locateMeBtn.textContent = "Locate";
+    els.locateMeBtn.classList.remove("is-locating");
   }
 });
 
@@ -482,4 +729,6 @@ window.addEventListener("keydown", (e) => {
   if (e.key === "Escape" && state.mobileSheetOpen) closeMobileInspector();
 });
 
+delete document.documentElement.dataset.theme;
+initChrome();
 recomputeAndRender();

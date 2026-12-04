@@ -1,7 +1,7 @@
 import * as Astronomy from "astronomy-engine";
 import { azimuthToCardinal } from "./astro-events.js";
 
-const NAKED_EYE_PLANETS = [
+const VISIBLE_PLANETS = [
   { key: "Venus", body: Astronomy.Body.Venus, tagline: "Brilliant evening or morning star" },
   { key: "Jupiter", body: Astronomy.Body.Jupiter, tagline: "Brightest giant planet; four moons visible in binoculars" },
   { key: "Mars", body: Astronomy.Body.Mars, tagline: "Distinct steady rusty-ochre glow" },
@@ -231,6 +231,14 @@ export function magnitudeLabel(mag) {
   return "Faint";
 }
 
+export function classifyNightBucket(date, isUpNow = false) {
+  if (isUpNow) return "now";
+  const h = date.getHours();
+  if (h >= 16 && h < 23) return "evening";
+  if (h >= 23 || h < 3) return "late";
+  return "predawn";
+}
+
 function getBodyHorizon(body, date, observer) {
   const equ = Astronomy.Equator(body, date, observer, true, true);
   const hor = Astronomy.Horizon(date, observer, equ.ra, equ.dec, "normal");
@@ -368,51 +376,54 @@ export function buildTonightTargets(location, now = new Date()) {
   const moonIllumPct = Math.round(
     (Astronomy.Illumination(Astronomy.Body.Moon, now).phase_fraction || 0) * 100
   );
-  const moonUpNow = moonStats.nowHor.altitude >= 2;
+  const moonUpNow = window.isDarkNow && moonStats.nowHor.altitude >= 4;
   const moonFocus = moonUpNow ? { date: now, ...moonStats.nowHor } : moonStats.peak;
+  const moonStart = moonUpNow ? now : moonStats.firstVisible?.date || moonStats.peak.date;
   const moonHeight = altitudeLabel(moonFocus.altitude);
 
-  targets.push({
-    id: "tonight-moon",
-    category: "tonight",
-    subCategory: "moon",
-    categoryLabel: "Tonight · Moon",
-    title: `${moonName} (${moonIllumPct}%)`,
-    body: "Moon",
-    moonPhaseDeg,
-    isTonightTarget: true,
-    isUpNow: moonUpNow,
-    date: moonFocus.date,
-    azimuth: moonFocus.azimuth,
-    altitude: moonFocus.altitude,
-    cardinal: moonFocus.cardinal,
-    statusBadge: moonUpNow
-      ? `UP NOW · ${moonHeight.toUpperCase()}`
-      : moonStats.firstVisible
-        ? `RISES ${formatTimeShort(moonStats.firstVisible.date)}`
-        : "LOW / NEAR SUN",
-    timeHint: moonUpNow
-      ? `Peaks ${altitudeLabel(moonStats.peak.altitude).toLowerCase()} (${Math.round(moonStats.peak.altitude)}°) at ${formatTimeShort(moonStats.peak.date)}`
-      : moonStats.peak.altitude > 0
-        ? `Peaks ${altitudeLabel(moonStats.peak.altitude).toLowerCase()} (${Math.round(moonStats.peak.altitude)}°) in ${moonStats.peak.cardinal}`
-        : "Below horizon tonight",
-    summary: moonUpNow
-      ? `${moonHeight} in the ${moonStats.nowHor.cardinal} (${Math.round(moonStats.nowHor.altitude)}° high) right now.`
-      : moonStats.firstVisible
-        ? `Visible from ${formatTimeShort(moonStats.firstVisible.date)} to ${formatTimeShort(moonStats.lastVisible.date)} tonight.`
-        : `Near New Moon phase—too close to the Sun for easy night viewing.`,
-    notes: `Live lunar tracker for your coordinates. Scrub the Sky Radar to trace the Moon's path across tonight's sky, or engage Live Compass on mobile to aim directly at it.`,
-    metrics: [
-      { label: "Phase", value: moonName },
-      { label: "Illumination", value: `${moonIllumPct}%` },
-      { label: moonUpNow ? "Direction" : "Peak Direction", value: `${Math.round(moonFocus.azimuth)}° ${moonFocus.cardinal}` },
-      { label: moonUpNow ? "Height" : "Peak Height", value: `${moonFocus.altitude.toFixed(1)}° · ${moonHeight}` },
-    ],
-    sortPriority: moonUpNow ? 10 : 35,
-  });
+  if (moonUpNow || moonStats.peak.altitude >= 4) {
+    targets.push({
+      id: "tonight-moon",
+      category: "tonight",
+      subCategory: "moon",
+      categoryLabel: "Tonight · Moon",
+      title: `${moonName} (${moonIllumPct}%)`,
+      body: "Moon",
+      moonPhaseDeg,
+      isTonightTarget: true,
+      isUpNow: moonUpNow,
+      timeBucket: classifyNightBucket(moonStart, moonUpNow),
+      sortTime: moonStart.getTime(),
+      date: moonFocus.date,
+      azimuth: moonFocus.azimuth,
+      altitude: moonFocus.altitude,
+      cardinal: moonFocus.cardinal,
+      statusBadge: moonUpNow
+        ? "UP NOW"
+        : moonStats.firstVisible
+          ? formatTimeShort(moonStats.firstVisible.date)
+          : formatTimeShort(moonStats.peak.date),
+      timeHint: moonUpNow
+        ? `Peaks ${Math.round(moonStats.peak.altitude)}° at ${formatTimeShort(moonStats.peak.date)}`
+        : moonStats.firstVisible
+          ? `Until ${formatTimeShort(moonStats.lastVisible.date)}`
+          : "Low near horizon",
+      summary: moonUpNow
+        ? `${moonHeight} in the ${moonStats.nowHor.cardinal} (${Math.round(moonStats.nowHor.altitude)}°) right now.`
+        : `Visible ${formatTimeShort(moonStart)} – ${formatTimeShort(moonStats.lastVisible?.date || moonStats.peak.date)} tonight.`,
+      notes: `Live lunar tracker for your coordinates. Scrub the Sky Radar to trace the Moon's path across tonight's sky, or engage Live Compass on mobile to aim directly at it.`,
+      metrics: [
+        { label: "Phase", value: moonName },
+        { label: "Illumination", value: `${moonIllumPct}%` },
+        { label: moonUpNow ? "Direction" : "Peak Direction", value: `${Math.round(moonFocus.azimuth)}° ${moonFocus.cardinal}` },
+        { label: moonUpNow ? "Height" : "Peak Height", value: `${moonFocus.altitude.toFixed(1)}° · ${moonHeight}` },
+      ],
+      sortPriority: 5,
+    });
+  }
 
   // 2. Visible Planets Tonight
-  for (const planet of NAKED_EYE_PLANETS) {
+  for (const planet of VISIBLE_PLANETS) {
     const stats = sampleWindowStats(
       (d) => getBodyHorizon(planet.body, d, observer),
       window,
@@ -426,8 +437,8 @@ export function buildTonightTargets(location, now = new Date()) {
     const brightWord = magnitudeLabel(illum.mag);
     const isUpNow = window.isDarkNow && stats.nowHor.altitude >= 8;
     const focus = isUpNow ? { date: now, ...stats.nowHor } : stats.peak;
+    const startTime = isUpNow ? now : stats.firstVisible?.date || stats.peak.date;
     const focusHeight = altitudeLabel(focus.altitude);
-    const peakHeight = altitudeLabel(stats.peak.altitude);
 
     targets.push({
       id: `tonight-planet-${planet.key.toLowerCase()}`,
@@ -440,19 +451,19 @@ export function buildTonightTargets(location, now = new Date()) {
       body: planet.key,
       isTonightTarget: true,
       isUpNow,
+      timeBucket: classifyNightBucket(startTime, isUpNow),
+      sortTime: startTime.getTime(),
       date: focus.date,
       azimuth: focus.azimuth,
       altitude: focus.altitude,
       cardinal: focus.cardinal,
-      statusBadge: isUpNow
-        ? `UP NOW · ${focusHeight.toUpperCase()}`
-        : `BEST ${formatTimeShort(stats.peak.date)}`,
-      timeHint: stats.firstVisible
-        ? `Window ${formatTimeShort(stats.firstVisible.date)} – ${formatTimeShort(stats.lastVisible.date)}`
-        : `Peaks ${peakHeight.toLowerCase()} (${Math.round(stats.peak.altitude)}°)`,
-      summary: isUpNow
-        ? `${focusHeight} in the ${stats.nowHor.cardinal} (${Math.round(stats.nowHor.altitude)}° high) · ${planet.tagline}.`
-        : `${peakHeight} in the ${stats.peak.cardinal} (${Math.round(stats.peak.altitude)}°) around ${formatTimeShort(stats.peak.date)} · ${planet.tagline}.`,
+      statusBadge: isUpNow ? "UP NOW" : formatTimeShort(startTime),
+      timeHint: isUpNow
+        ? `Peak ${formatTimeShort(stats.peak.date)}`
+        : stats.lastVisible
+          ? `Best ${formatTimeShort(stats.peak.date)}`
+          : `Peak ${Math.round(stats.peak.altitude)}°`,
+      summary: `${planet.tagline}.`,
       notes: `${planet.key} shines as a ${brightWord.toLowerCase()} planet tonight (magnitude ${magStr}—lower and negative numbers mean brighter). Unlike stars, planets shine with a steady, non-twinkling light.`,
       metrics: [
         { label: "Brightness", value: `${brightWord} (${magStr})` },
@@ -460,7 +471,7 @@ export function buildTonightTargets(location, now = new Date()) {
         { label: isUpNow ? "Height" : "Peak Height", value: `${focus.altitude.toFixed(1)}° · ${focusHeight}` },
         { label: "Peak Tonight", value: `${Math.round(stats.peak.altitude)}° at ${formatTimeShort(stats.peak.date)}` },
       ],
-      sortPriority: isUpNow ? 15 + illum.mag : 40 + illum.mag,
+      sortPriority: 15 + illum.mag,
     });
   }
 
@@ -476,10 +487,10 @@ export function buildTonightTargets(location, now = new Date()) {
 
     const isUpNow = window.isDarkNow && stats.nowHor.altitude >= 12;
     const focus = isUpNow ? { date: now, ...stats.nowHor } : stats.peak;
+    const startTime = isUpNow ? now : stats.firstVisible?.date || stats.peak.date;
     const magStr = `${star.mag >= 0 ? "+" : ""}${star.mag.toFixed(1)}`;
     const brightWord = magnitudeLabel(star.mag);
     const focusHeight = altitudeLabel(focus.altitude);
-    const peakHeight = altitudeLabel(stats.peak.altitude);
 
     targets.push({
       id: `tonight-star-${star.id}`,
@@ -493,17 +504,15 @@ export function buildTonightTargets(location, now = new Date()) {
       dec: star.dec,
       isTonightTarget: true,
       isUpNow,
+      timeBucket: classifyNightBucket(startTime, isUpNow),
+      sortTime: startTime.getTime(),
       date: focus.date,
       azimuth: focus.azimuth,
       altitude: focus.altitude,
       cardinal: focus.cardinal,
-      statusBadge: isUpNow
-        ? `UP NOW · ${focusHeight.toUpperCase()}`
-        : `PEAKS ${formatTimeShort(stats.peak.date)}`,
-      timeHint: `${peakHeight} (${Math.round(stats.peak.altitude)}°) · ${star.region.split(" · ")[0]}`,
-      summary: isUpNow
-        ? `${star.region} · ${focusHeight} in the ${stats.nowHor.cardinal} (${Math.round(stats.nowHor.altitude)}° high).`
-        : `${star.region} · Climbs ${peakHeight.toLowerCase()} in the ${stats.peak.cardinal} (${Math.round(stats.peak.altitude)}°) tonight.`,
+      statusBadge: isUpNow ? "UP NOW" : formatTimeShort(startTime),
+      timeHint: `Best ${formatTimeShort(stats.peak.date)}`,
+      summary: `${star.region}.`,
       notes: star.notes,
       metrics: [
         { label: "Constellation", value: star.region.split(" · ")[0] },
@@ -511,9 +520,9 @@ export function buildTonightTargets(location, now = new Date()) {
         { label: isUpNow ? "Direction" : "Peak Direction", value: `${Math.round(focus.azimuth)}° ${focus.cardinal}` },
         { label: isUpNow ? "Height" : "Peak Height", value: `${focus.altitude.toFixed(1)}° · ${focusHeight}` },
       ],
-      sortPriority: (isUpNow ? 50 : 80) + (star.id === "pleiades" ? -12 : star.mag),
+      sortPriority: 50 + (star.id === "pleiades" ? -12 : star.mag),
     });
   }
 
-  return targets.sort((a, b) => a.sortPriority - b.sortPriority);
+  return targets.sort((a, b) => a.sortTime - b.sortTime || a.sortPriority - b.sortPriority);
 }
