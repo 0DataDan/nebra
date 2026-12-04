@@ -8,14 +8,18 @@ function shortestAngleDelta(from, to) {
 
 export function createCompassController({ onUpdate, onUnavailable }) {
   let active = false;
-  let eventName = null;
-  let listener = null;
+  let absListener = null;
+  let stdListener = null;
+  let receivedAbsolute = false;
   let timeoutId = null;
   let hasReading = false;
   let smoothedHeading = null;
   let smoothedAltitude = null;
 
-  function handleOrientation(e) {
+  function processOrientation(e, isAbsoluteEvent) {
+    // If deviceorientationabsolute is working on Android, ignore duplicate standard events
+    if (!isAbsoluteEvent && receivedAbsolute) return;
+
     let rawHeading = null;
 
     // iOS Safari provides magnetic heading directly, but flips its reference axis
@@ -27,8 +31,11 @@ export function createCompassController({ onUpdate, onUnavailable }) {
       }
       rawHeading = heading;
     } else if (typeof e.alpha === "number" && !Number.isNaN(e.alpha)) {
-      // Android Chrome absolute orientation (alpha runs counter-clockwise)
+      // Android Chrome orientation (alpha runs counter-clockwise)
       rawHeading = normalizeAngle(360 - e.alpha);
+      if (isAbsoluteEvent || e.absolute === true) {
+        receivedAbsolute = true;
+      }
     }
 
     if (rawHeading === null) return;
@@ -91,22 +98,23 @@ export function createCompassController({ onUpdate, onUnavailable }) {
 
     active = true;
     hasReading = false;
+    receivedAbsolute = false;
     smoothedHeading = null;
     smoothedAltitude = null;
 
-    eventName =
-      "ondeviceorientationabsolute" in window
-        ? "deviceorientationabsolute"
-        : "deviceorientation";
-    listener = handleOrientation;
-    window.addEventListener(eventName, listener, true);
+    absListener = (e) => processOrientation(e, true);
+    stdListener = (e) => processOrientation(e, false);
+
+    // Attach both so older Android devices that don't fire deviceorientationabsolute still work
+    window.addEventListener("deviceorientationabsolute", absListener, true);
+    window.addEventListener("deviceorientation", stdListener, true);
 
     timeoutId = setTimeout(() => {
       if (!hasReading && active) {
         stop();
         onUnavailable("No compass sensor detected. Use the time scrubber on desktop.");
       }
-    }, 1500);
+    }, 3000);
 
     return true;
   }
@@ -117,11 +125,14 @@ export function createCompassController({ onUpdate, onUnavailable }) {
       clearTimeout(timeoutId);
       timeoutId = null;
     }
-    if (listener && eventName) {
-      window.removeEventListener(eventName, listener, true);
+    if (absListener) {
+      window.removeEventListener("deviceorientationabsolute", absListener, true);
     }
-    listener = null;
-    eventName = null;
+    if (stdListener) {
+      window.removeEventListener("deviceorientation", stdListener, true);
+    }
+    absListener = null;
+    stdListener = null;
   }
 
   return {

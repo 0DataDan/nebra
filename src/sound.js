@@ -25,7 +25,7 @@ function scheduleSonarPing(ctx, startTime, freqHz, peakGain, decaySec) {
   const gain = ctx.createGain();
   osc.type = "sine";
   osc.frequency.setValueAtTime(freqHz, startTime);
-  osc.frequency.exponentialRampToValueAtTime(freqHz * 0.992, startTime + decaySec);
+  osc.frequency.exponentialRampToValueAtTime(freqHz * 0.99, startTime + decaySec);
 
   gain.gain.setValueAtTime(0.0001, startTime);
   gain.gain.linearRampToValueAtTime(peakGain, startTime + 0.008);
@@ -44,18 +44,18 @@ function scheduleSonarPing(ctx, startTime, freqHz, peakGain, decaySec) {
 
   overtoneGain.gain.setValueAtTime(0.0001, startTime);
   overtoneGain.gain.linearRampToValueAtTime(peakGain * 0.16, startTime + 0.005);
-  overtoneGain.gain.exponentialRampToValueAtTime(0.0001, startTime + decaySec * 0.35);
+  overtoneGain.gain.exponentialRampToValueAtTime(0.0001, startTime + decaySec * 0.32);
 
   overtone.connect(overtoneGain);
   overtoneGain.connect(ctx.destination);
   overtone.start(startTime);
-  overtone.stop(startTime + decaySec * 0.4);
+  overtone.stop(startTime + decaySec * 0.36);
 }
 
 // Deep mechanical detent click paired with a resonant submarine-style sonar ping
 export function playLockClick() {
   const nowMs = performance.now();
-  if (nowMs - lastClickMs < 850) return;
+  if (nowMs - lastClickMs < 950) return;
   lastClickMs = nowMs;
 
   const ctx = getAudioContext();
@@ -105,7 +105,7 @@ export function playLockClick() {
   noise.start(t0);
   noise.stop(t0 + 0.015);
 
-  // 3. Resonant sonar ping + subtle spatial echo
-  scheduleSonarPing(ctx, t0 + 0.032, 660, 0.11, 0.42);
-  scheduleSonarPing(ctx, t0 + 0.195, 660, 0.025, 0.34);
+  // 3. Higher-pitched resonant sonar ping (784 Hz / G5) with extended tail & echo
+  scheduleSonarPing(ctx, t0 + 0.032, 784, 0.11, 0.68);
+  scheduleSonarPing(ctx, t0 + 0.26, 784, 0.026, 0.55);
 }
