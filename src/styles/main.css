@@ -59,14 +59,10 @@ body {
   gap: 0.9rem;
 }
 
-/* Placeholder disc silhouette until custom Nebra icon is ready */
 .brand-mark {
+  display: block;
   width: 28px;
   height: 28px;
-  border-radius: 50%;
-  border: 1px solid var(--gold-dim);
-  background: radial-gradient(circle at 38% 42%, var(--gold) 0 4px, transparent 5px),
-    var(--bg-elevated);
   flex-shrink: 0;
 }
 
