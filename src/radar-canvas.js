@@ -1,5 +1,6 @@
 import { azimuthToCardinal, sampleEventTrack } from "./astro-events.js";
 import { createCompassController, getAimGuidance } from "./compass.js";
+import { unlockLockAudio, playLockClick } from "./sound.js";
 
 const COLORS = {
   bg: "#0b1110",
@@ -173,8 +174,11 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
     const g = getAimGuidance(headingOffsetDeg, phoneAltitudeDeg, current.azimuth, current.altitude);
     isAlignedNow = g.aligned;
 
-    if (isAlignedNow && !wasAligned && typeof navigator.vibrate === "function") {
-      navigator.vibrate(35);
+    if (isAlignedNow && !wasAligned) {
+      playLockClick();
+      if (typeof navigator.vibrate === "function") {
+        navigator.vibrate(35);
+      }
     }
     wasAligned = isAlignedNow;
 
@@ -491,6 +495,7 @@ export function mountSkyRadar(container, event, location, skyCondition = null) {
     guidanceEl.className = "compass-guidance mono muted";
     guidanceEl.textContent = "CALIBRATING ORIENTATION SENSOR...";
 
+    unlockLockAudio();
     const started = await compass.start();
     if (started) {
       compassActive = true;
